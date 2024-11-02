@@ -6,7 +6,7 @@ stages:
   
 before_script:
   - node -v
-  -cd ./src/
+  - cd ./src/
 
 package-vsix:
   stage: deploy
