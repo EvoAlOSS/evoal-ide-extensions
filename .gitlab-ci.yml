@@ -6,14 +6,14 @@ stages:
   
 before_script:
   - node -v
-  - cd ./src/
 
 package-vsix:
   stage: deploy
   script:
+    - cd ./src/evoal-vcs-extension/
     - npm install -g @vscode/vsce
     - npm ci
     - vsce package
   artifacts:
     paths:
-      - "./src/*.vsix"
+      - "./src/evoal-vcs-extension/*.vsix"
