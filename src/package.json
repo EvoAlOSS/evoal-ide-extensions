@@ -93,7 +93,7 @@
   },
   "repository": {
     "type": "git",
-    "url": "https://gitlab.informatik.uni-bremen.de/lau_pau/evoal-vcs-extension.git"
+    "url": "https://gitlab.informatik.uni-bremen.de/evoal/source/evoal-ide-extensions.git"
   },
   "scripts": {
     "vscode:prepublish": "npm run compile",
