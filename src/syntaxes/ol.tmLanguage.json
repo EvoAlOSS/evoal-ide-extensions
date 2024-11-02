@@ -1,0 +1,81 @@
+{
+    "scopeName": "source.ol",
+    "patterns": [
+      {
+        "include": "#string"
+      },
+      {
+        "include": "#declaration"
+      },
+      {
+        "include": "#attribute"
+      },
+      {
+        "include": "#number"
+      },
+      {
+        "include": "#dataType"
+      },
+      {
+        "include": "#keywords"
+      }
+    ],
+    "repository": {
+      "string": {
+        "patterns": [
+          {
+            "name": "string.quoted.double.ol",
+            "match": "\".*?\""
+          }
+        ]
+      },
+      "declaration": {
+        "patterns": [
+            {
+               "name": "support.class.declaration.ol",
+               "match": "'?[a-zA-Z_][a-zA-Z0-9_-]*'?(?=\\s*\\{)"
+            }
+        ]
+      },
+      "attribute": {
+        "patterns": [
+          {
+            "name": "support.variable.attribute.ol",
+            "match": "'?[a-zA-Z_][a-zA-Z0-9_-]*'?(?=\\s*:=)"
+          }
+        ]
+      },
+      "number": {
+        "patterns": [
+            {
+            "name": "constant.numeric.ol",
+            "match": "\\b[+-]?\\d+(\\.\\d+)?\\b(?![^']*')"
+            }
+        ]
+      },
+      "dataType": {
+        "patterns": [
+            {
+                "name": "storage.type.data.ol",
+                "match": "\\bdata\\s+'[^']*'"
+              }
+        ]
+      },
+      "keywords": {
+        "patterns": [
+            {
+            "name": "keyword.control.ol", 
+             "match": "\\b(for|problem|specify|configure|module|import|from)\\b" 
+            },
+            {
+            "name": "keyword.specify_problem.ol",
+            "match": "\\bspecify\\s+problem\\s+'([^']+)'\\s*\\{",
+            "captures": {
+                "1": { "name": "ignore.ol" }
+                }
+            }
+        ]
+      }
+    }
+  }
+  

@@ -1,0 +1,5 @@
+src/out
+src/dist
+src/node_modules
+src/.vscode-test/
+src/*.vsix

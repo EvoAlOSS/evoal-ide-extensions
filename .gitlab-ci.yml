@@ -1,0 +1,19 @@
+image: node:20
+
+stages:
+  - test
+  - deploy
+  
+before_script:
+  - node -v
+  -cd ./src/
+
+package-vsix:
+  stage: deploy
+  script:
+    - npm install -g vsce
+    - npm ci
+    - vsce package
+  artifacts:
+    paths:
+      - "*.vsix"

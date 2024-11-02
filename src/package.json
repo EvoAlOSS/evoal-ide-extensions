@@ -1,0 +1,117 @@
+{
+  "name": "evoal",
+  "displayName": "EvoAl",
+  "description": "Extension for DSL's of EvoAl optimisation framework.",
+  "version": "0.0.1",
+  "engines": {
+    "vscode": "^1.94.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "activationEvents": [
+    "onLanguage:mllang",
+    "onLanguage:genlang",
+    "onLanguage:datalang"
+  ],
+  "main": "./out/extension.js",
+  "contributes": {
+  "languages": [
+      {
+        "id": "optlang",
+        "aliases": ["OPTLANG", "optlang"],
+        "extensions": [".ol"],
+        "configuration": "./ol-configuration.json"
+      },
+      {
+        "id": "mllang",
+        "aliases": ["MLLANG", "mllang"],
+        "extensions": [".mll"]
+      },
+      {
+        "id": "genlang",
+        "aliases": ["GENLANG", "genlang"],
+        "extensions": [".generator"]
+      },
+      {
+        "id": "datalang",
+        "aliases": ["DATALANG", "datalang"],
+        "extensions": [".ddl"]
+      }
+    ],
+    "commands": [
+      {
+        "command": "optlang.runAlg",
+        "title": "Run Algorithm"
+      },
+      {
+        "command": "mllang.train",
+        "title": "Train Model"
+      },
+      {
+        "command": "genlang.generate",
+        "title": "Generate Data"
+      }
+    ],
+    "menus": {
+      "explorer/context": [
+         {
+            "command": "optlang.runAlg",
+            "when": "resourceLangId == optlang",
+            "group": "navigation"
+          },
+          {
+            "command": "mllang.train",
+            "when": "resourceLangId == mllang",
+            "group": "navigation"
+          },
+          {
+            "command": "genlang.generate",
+            "when": "resourceLangId == genlang",
+            "group": "navigation"
+          }
+      ]
+    },
+    "configuration": {
+      "type": "object",
+      "title": "EvoAl Settings",
+      "properties": {
+          "evoal.home": {
+              "type": "string",
+              "default": "",
+              "description": "Path to the EvoAl home."
+          }
+      }
+    },
+    "grammars": [
+      {
+        "language": "optlang",
+        "scopeName": "source.ol",
+        "path": "./syntaxes/ol.tmLanguage.json"
+      }
+    ]
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://gitlab.informatik.uni-bremen.de/lau_pau/evoal-vcs-extension.git"
+  },
+  "scripts": {
+    "vscode:prepublish": "npm run compile",
+    "compile": "tsc -p ./",
+    "watch": "tsc -watch -p ./",
+    "pretest": "npm run compile && npm run lint",
+    "lint": "eslint src",
+    "test": "vscode-test"
+  },
+  "devDependencies": {
+    "@types/vscode": "^1.94.0",
+    "@types/mocha": "^10.0.9",
+    "@types/node": "20.x",
+    "@typescript-eslint/eslint-plugin": "^8.10.0",
+    "@typescript-eslint/parser": "^8.7.0",
+    "eslint": "^9.13.0",
+    "typescript": "^5.6.3",
+    "@vscode/test-cli": "^0.0.10",
+    "@vscode/test-electron": "^2.4.1"
+  }
+}
