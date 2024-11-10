@@ -47,6 +47,14 @@
       {
         "command": "evoal.runEval",
         "title": "Run Evaluations"
+      },
+      {
+        "command": "evoal.runWithSurrogate",
+        "title": "Run With Surrogate"
+      },
+      {
+        "command": "evoal.setSurrogateFolder",
+        "title": "Set Surrogate Folder"
       }
     ],
     "menus": {
@@ -58,6 +66,16 @@
           },
           {
             "command": "evoal.runEval",
+            "when": "resourceLangId == optlang",
+            "group": "navigation"
+          },
+          {
+            "command": "evoal.runWithSurrogate",
+            "when": "resourceLangId == optlang",
+            "group": "navigation"
+          },
+          {
+            "command": "evoal.setSurrogateFolder",
             "when": "resourceLangId == optlang",
             "group": "navigation"
           }

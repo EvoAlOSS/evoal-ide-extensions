@@ -8,10 +8,12 @@ export class ScriptBuilder {
     private num_iterations:Number|undefined;
     private env:any= { ...process.env };
     private evoal_args:any;
+    private context:vscode.ExtensionContext;
   
-    constructor() {
+    constructor(context:vscode.ExtensionContext) {
         this.loadConfiguration();
         this.evoal_args = this.loadEvoAlArgs();
+        this.context = context;
     }
 
     public getEnv():any {
@@ -41,30 +43,59 @@ export class ScriptBuilder {
         const script_path = path.resolve(__dirname, '../bland_script.sh');
         const eval_main:string = this.evoal_args.CORE.MAIN + this.evoal_args.OPT.EVAL.MAIN;
         const iterations:string = this.evoal_args.OPT.EVAL.ITERATIONS+this.num_iterations;
+        const data_file:string = this.evoal_args.MLL.DATA + (this.context.workspaceState.get<string>('dataFile')??"")
         const opt_file:string = this.evoal_args.OPT.CONFIG + filePath;
         const output_folder:string = this.evoal_args.OPT.OUTPUT + "output";
         //TODO with surrogate? + SEARCH PATH + ADD EVAL #s! + TARGET!
-        return `"${script_path}" "${fileDir}" "${eval_main}" "${opt_file}" "${iterations}" "${output_folder}" "${logging}"`;
+        return `"${script_path}" "${fileDir}" "${eval_main}" "${opt_file}" "${data_file}" "${iterations}" "${output_folder}" "${logging}"`;
+    }
+
+    public buildSurrogateScript(filePath:string|undefined): string {
+        if (!filePath) {
+            vscode.window.showErrorMessage("No file selected to run.");
+            return "";
+        }
+        var path = require('path');
+		const fileDir:string = path.dirname(filePath); 
+        const logging = this.evoal_args.CORE.LOGGING + this.logging_level;
+        const script_path = path.resolve(__dirname, '../bland_script.sh');
+        const opt_main:string = this.evoal_args.CORE.MAIN + this.evoal_args.OPT.MAIN;
+        const opt_file:string = this.evoal_args.OPT.CONFIG + filePath;
+        const data_file:string = this.evoal_args.MLL.DATA + (this.context.workspaceState.get<string>('dataFile')??"")
+        const output_folder:string = this.evoal_args.OPT.OUTPUT + "output";
+        let search_paths : string[] = [];
+        search_paths.push(fileDir+"/");
+        const pretrained_model:string = this.evoal_args.MLL.PRETRAINED + (this.context.workspaceState.get<string>('psonFile')??"");
+        const mll_config:string = this.evoal_args.MLL.CONFIG + (this.context.workspaceState.get<string>('mllFile')??"");
+        const search_path = this.evoal_args.CORE.SEARCH_PATH + search_paths.join(path.delimiter);
+        return `"${script_path}"  "${fileDir}" "${opt_main}" "${search_path}" "${opt_file}" "${data_file}" "${pretrained_model}" "${mll_config}" "${output_folder}" "${logging}"`;
     }
 
     private generateRunScript(filePath:string, fileDir:string, fileEnding:string):string {
         const logging = this.evoal_args.CORE.LOGGING + this.logging_level;
         const script_path = path.resolve(__dirname, '../bland_script.sh');
+        //TODO SEARCH PATH
+        let search_paths : string[] = [];
+        let search_path:any;
+        search_paths.push(fileDir+"/"); 
         switch (fileEnding) {
             case "ol":
                 const opt_main:string = this.evoal_args.CORE.MAIN + this.evoal_args.OPT.MAIN;
                 const opt_file:string = this.evoal_args.OPT.CONFIG + filePath;
                 const output_folder:string = this.evoal_args.OPT.OUTPUT + "output";
-                //TODO with surrogate? + SEARCH PATH
-                return `"${script_path}" "${fileDir}" "${opt_main}" "${opt_file}" "${output_folder}" "${logging}"`;
+                const data_file:string = this.evoal_args.MLL.DATA + (this.context.workspaceState.get<string>('dataFile')??"")
+                search_path = this.evoal_args.CORE.SEARCH_PATH + search_paths.join(path.delimiter);
+                return `"${script_path}" "${fileDir}" "${opt_main}" "${opt_file}" "${data_file}" "${output_folder}" "${logging}" "${search_path}"`;
             case "mll":
                 const mll_main:string = this.evoal_args.CORE.MAIN + this.evoal_args.MLL.MAIN;
                 const mll_file:string = this.evoal_args.MLL.CONFIG + filePath;
-                return `"${script_path}" "${fileDir}" "${mll_main}" "${mll_file}" "${logging}"`;
+                search_path = this.evoal_args.CORE.SEARCH_PATH + search_paths.join(path.delimiter);
+                return `"${script_path}" "${fileDir}" "${mll_main}" "${mll_file}" "${logging}" "${search_path}"`;
             case "generator":
                 const gen_main:string = this.evoal_args.CORE.MAIN + this.evoal_args.GENERATOR.MAIN;
                 const gen_file:string = this.evoal_args.GENERATOR.CONFIG + filePath;
-                return `"${script_path}" "${fileDir}" "${gen_main}" "${gen_file}" "${logging}"`;
+                search_path = this.evoal_args.CORE.SEARCH_PATH + search_paths.join(path.delimiter);
+                return `"${script_path}" "${fileDir}" "${gen_main}" "${gen_file}" "${logging}" "${search_path}"`;
             default:
                 return "";
         }
