@@ -1,0 +1,23 @@
+{
+  "CORE": {
+    "SEARCH_PATH": "-Bcore:search-path=",
+    "LOGGING": "-Bcore:logging=",
+    "MAIN": "-Bcore:main="
+  },
+  "OPT": {
+    "CONFIG": "-Boptimisation:optimisation-configuration-file=",
+    "OUTPUT": "-Boptimisation:evaluation-output-folder=",
+    "EVALUATION_ITERATIONS": "-Boptimisation:evaluation-iterations=",
+    "MAIN": "heuristic-search"
+  },
+  "MLL": {
+    "CONFIG": "-Bsurrogate:configuration-file=",
+    "PRETRAINED": "-Bsurrogate:pre-trained=",
+    "DATA": "-Bsurrogate:training-data=",
+    "MAIN": "surrogate-training"
+  },
+  "GENERATOR": {
+    "CONFIG": "-Bgenerator:configuration-file=",
+    "MAIN": "data-generator"
+  }
+}

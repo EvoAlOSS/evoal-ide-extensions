@@ -41,33 +41,15 @@
     ],
     "commands": [
       {
-        "command": "optlang.runAlg",
-        "title": "Run Algorithm"
-      },
-      {
-        "command": "mllang.train",
-        "title": "Train Model"
-      },
-      {
-        "command": "genlang.generate",
-        "title": "Generate Data"
+        "command": "evoal.runAlg",
+        "title": "Run"
       }
     ],
     "menus": {
       "explorer/context": [
          {
-            "command": "optlang.runAlg",
-            "when": "resourceLangId == optlang",
-            "group": "navigation"
-          },
-          {
-            "command": "mllang.train",
-            "when": "resourceLangId == mllang",
-            "group": "navigation"
-          },
-          {
-            "command": "genlang.generate",
-            "when": "resourceLangId == genlang",
+            "command": "evoal.runAlg",
+            "when": "resourceLangId == optlang || resourceLangId == mllang || resourceLangId == genlang",
             "group": "navigation"
           }
       ]
@@ -78,7 +60,6 @@
       "properties": {
           "evoal.home": {
               "type": "string",
-              "format": "uri",
               "default": "",
               "description": "Path to the EvoAl home."
           },
