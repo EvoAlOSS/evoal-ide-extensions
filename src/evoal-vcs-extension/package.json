@@ -43,6 +43,10 @@
       {
         "command": "evoal.runAlg",
         "title": "Run"
+      },
+      {
+        "command": "evoal.runEval",
+        "title": "Run Evaluations"
       }
     ],
     "menus": {
@@ -50,6 +54,11 @@
          {
             "command": "evoal.runAlg",
             "when": "resourceLangId == optlang || resourceLangId == mllang || resourceLangId == genlang",
+            "group": "navigation"
+          },
+          {
+            "command": "evoal.runEval",
+            "when": "resourceLangId == optlang",
             "group": "navigation"
           }
       ]
@@ -73,6 +82,11 @@
             "type": "boolean",
             "default": false,
             "description": "enable EVOAL_DEBUG"
+          },
+          "evoal.evaluations": {
+            "type": "integer",
+            "default": 10,
+            "description": "Number of iterations when running evaluation"
           }
       }
     },

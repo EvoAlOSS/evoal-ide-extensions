@@ -16,9 +16,24 @@ export function activate(context: vscode.ExtensionContext) {
 	const run:vscode.Disposable = vscode.commands.registerCommand('evoal.runAlg', (uri?: vscode.Uri) => {
 		scriptBuilder.showEvoAlHomeError();
         const filePath:string|undefined = uri?.fsPath || vscode.window.activeTextEditor?.document.fileName;
-		const script:string = scriptBuilder.buildScript(filePath);
+		const script:string = scriptBuilder.buildRunScript(filePath);
 		const env:any = scriptBuilder.getEnv();
 
+        // Execute a script to run the DSL file
+        exec(script, {env}, (error, stdout, stderr) => {
+            if (error) {
+				outputChannel.appendLine(`Output:\n${stderr}`);
+                return; 
+	        }
+			outputChannel.appendLine(`Output:\n${stdout}`);
+		});
+	});
+
+	const runEvaluation:vscode.Disposable = vscode.commands.registerCommand('evoal.runEval', (uri?: vscode.Uri) => {
+		scriptBuilder.showEvoAlHomeError();
+        const filePath:string|undefined = uri?.fsPath || vscode.window.activeTextEditor?.document.fileName;
+		const script:string = scriptBuilder.buildEvalScript(filePath);
+		const env:any = scriptBuilder.getEnv();
         // Execute a script to run the DSL file
         exec(script, {env}, (error, stdout, stderr) => {
             if (error) {
@@ -36,10 +51,12 @@ export function activate(context: vscode.ExtensionContext) {
 	updateRunStatusBarItem(runStatusBarItem);
 
 	context.subscriptions.push(run);
+	context.subscriptions.push(runEvaluation);
 
 	//re-fetch configuration if settings are changed
 	vscode.workspace.onDidChangeConfiguration((event) => {
-		if (event.affectsConfiguration('evoal.home') || event.affectsConfiguration('evoal.logging')||event.affectsConfiguration('evoal.debug')) {
+		if (event.affectsConfiguration('evoal.home') || event.affectsConfiguration('evoal.logging')||event.affectsConfiguration('evoal.debug')
+		|| event.affectsConfiguration('evoal.evaluations')) {
 			scriptBuilder.loadConfiguration();
 		}
 	});

@@ -5,6 +5,7 @@ import * as path from 'path';
 export class ScriptBuilder {
     private evoalHome: string | undefined;
     private logging_level: string | undefined;
+    private num_iterations:Number|undefined;
     private env:any= { ...process.env };
     private evoal_args:any;
   
@@ -17,7 +18,7 @@ export class ScriptBuilder {
         return this.env;
     }
   
-    public buildScript(filePath:string|undefined): string {
+    public buildRunScript(filePath:string|undefined): string {
         if (!filePath) {
             vscode.window.showErrorMessage("No file selected to run.");
             return "";
@@ -25,11 +26,28 @@ export class ScriptBuilder {
         var path = require('path');
 		const fileDir:string = path.dirname(filePath); 
         const fileEnding:string = path.extname(filePath).slice(1);
-        const script = this.generateScript(filePath, fileDir, fileEnding);
+        const script = this.generateRunScript(filePath, fileDir, fileEnding);
         return script;
     }
 
-    private generateScript(filePath:string, fileDir:string, fileEnding:string):string {
+    public buildEvalScript(filePath:string|undefined): string {
+        if (!filePath) {
+            vscode.window.showErrorMessage("No file selected to run.");
+            return "";
+        }
+        var path = require('path');
+		const fileDir:string = path.dirname(filePath); 
+        const logging = this.evoal_args.CORE.LOGGING + this.logging_level;
+        const script_path = path.resolve(__dirname, '../bland_script.sh');
+        const eval_main:string = this.evoal_args.CORE.MAIN + this.evoal_args.OPT.EVAL.MAIN;
+        const iterations:string = this.evoal_args.OPT.EVAL.ITERATIONS+this.num_iterations;
+        const opt_file:string = this.evoal_args.OPT.CONFIG + filePath;
+        const output_folder:string = this.evoal_args.OPT.OUTPUT + "output";
+        //TODO with surrogate? + SEARCH PATH + ADD EVAL #s! + TARGET!
+        return `"${script_path}" "${fileDir}" "${eval_main}" "${opt_file}" "${iterations}" "${output_folder}" "${logging}"`;
+    }
+
+    private generateRunScript(filePath:string, fileDir:string, fileEnding:string):string {
         const logging = this.evoal_args.CORE.LOGGING + this.logging_level;
         const script_path = path.resolve(__dirname, '../bland_script.sh');
         switch (fileEnding) {
@@ -57,9 +75,8 @@ export class ScriptBuilder {
         this.evoalHome = config.get<string>('home');
         this.env.EVOAL_HOME = this.evoalHome;
         this.logging_level = config.get<string>('logging');
-        //log_command = "-Bcore:logging="+logging_level;
         const debug:boolean|undefined = config.get<boolean>('debug');
-    
+        this.num_iterations = config.get<Number>('evaluations');
         if (debug) {
             this.env.EVOAL_DEBUG = 'true';
         } else {
