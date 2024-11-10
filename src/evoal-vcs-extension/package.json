@@ -78,8 +78,20 @@
       "properties": {
           "evoal.home": {
               "type": "string",
+              "format": "uri",
               "default": "",
               "description": "Path to the EvoAl home."
+          },
+          "evoal.logging": {
+            "type": "string",
+            "enum": ["ERROR", "WARN", "INFO", "DEBUG"],
+            "default": "ERROR",
+            "description": "Set EvoAl's logging level"
+          },
+          "evoal.debug": {
+            "type": "boolean",
+            "default": false,
+            "description": "enable EVOAL_DEBUG"
           }
       }
     },
