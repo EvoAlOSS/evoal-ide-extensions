@@ -1,21 +1,40 @@
 import { Generation } from "../model/generation";
 import { Run } from "../model/run";
+import { Space } from "../model/space";
+import { ChartConfig } from "./chart-config";
+import { ChartData } from "./chart-data";
 
 export class ChartBuilder {
 
-    public getHtml(chartType:string, run:Run):string {
-        switch (chartType) {
-            case "GENBOX": return this.generationBox(run);
-            case "2D-SCATTER": return this.scatter2D(run);
-            default: return this.generationBox(run);
+    public getHtml(config:ChartConfig, r:Run|undefined, id:number):ChartData {
+        const run = r ?? new Run(new Space([]), new Space([]));
+        switch (config.chartType) {
+            case "GENBOX": return this.generationBox(run, id);
+            case "2D-SCATTER": return this.scatter2D(config.x, config.y, run, id);
+            default: return this.generationBox(run, id);
         }
     }
 
-    public generationBox(run:Run):string {
+    public getCharts(chartConfigs:ChartConfig[], run:Run|undefined):ChartData {
+        let allCharts:ChartData = new ChartData("", "");
+        let id:number = 0;
+        for (let config of chartConfigs) {
+            let chartData:ChartData = this.getHtml(config, run, id);
+            allCharts.addChart(chartData);
+            id= id + 1;
+        }
+        return allCharts;
+    }
+
+    public generationBox(run:Run, id:number):ChartData {
         const traces = this.createBoxplotTraces(run.generations);
-        return `const data = ${JSON.stringify(traces)};
+        const body:string = `<div class="single-chart-container" id=${id}>
+                                <button class="close-chart-btn">&times;</button>
+                                <div id="chart${id}"></div>
+                            </div>`;
+        const script:string = `const data${id} = ${JSON.stringify(traces)};
 					
-					const layout = {
+					const layout${id} = {
 						title: 'Boxplot of Objective Space per Generation',
 						xaxis: {
 							title: 'Generation',
@@ -25,7 +44,10 @@ export class ChartBuilder {
 						},
 					};
 
-					Plotly.newPlot('chart', data, layout);`
+					Plotly.newPlot('chart${id}', data${id}, layout${id});`
+        const data = new ChartData(body, script);
+        data.ids.push(id);
+        return data;
     }
 
     private createBoxplotTraces(generations: Generation[]): any[] {
@@ -43,40 +65,79 @@ export class ChartBuilder {
         });
     }
 
-    private scatter2D(run:Run):string {
-        const traces = this.createScatter2DTraces(run.generations);
-        return `const data = ${JSON.stringify(traces)};
+    private scatter2D(x:string, y:string, run:Run, id:number):ChartData {
+        const index_x:number|undefined = this.findIndex(x, run);
+        const index_y:number|undefined = this.findIndex(y, run);
+        if (index_x == undefined || index_y == undefined) {
+            throw new Error("Specified name not in search or objective space of run!");
+        }
+
+        const traces = this.createScatter2DTraces(run.generations, index_x, index_y);
+        const body:string = `<div class="single-chart-container" id=${id}>
+                                <button class="close-chart-btn">&times;</button>
+                                <div id="chart${id}"></div>
+                            </div>`;
+        const script:string =  `const data${id} = ${JSON.stringify(traces)};
 					
-					const layout = {
+					const layout${id} = {
 						title: 'Scatter Plot of Search Space per Generation',
 						xaxis: {
-							title: 'x0',
+							title: '${x}',
 						},
 						yaxis: {
-							title: 'x1',
+							title: '${y}',
 						},
 					};
 
-					Plotly.newPlot('chart', data, layout);`
+					Plotly.newPlot('chart${id}', data${id}, layout${id});`
+        const data = new ChartData(body, script);
+        data.ids.push(id);
+        return data;
     }
 
-    private createScatter2DTraces(generations: Generation[]): any[] {
+    private createScatter2DTraces(generations: Generation[], x:number, y:number): any[] {
         return generations.map((generation) => {
-            const x0_vals = generation.entries.flatMap((entry:any) => 
-                entry.searchSpace[0]
+            const x_vals = generation.entries.flatMap((entry:any) => {
+                    if (x>= entry.searchSpace.length) {
+                        let new_idx = x % entry.searchSpace.length;                        
+                        return entry.objectiveSpace[new_idx]
+                    }
+                    else {                   
+                        return entry.searchSpace[x]
+                    }
+                }
             );
 
-            const x1_vals = generation.entries.flatMap((entry:any) => 
-                entry.searchSpace[1]
+            const y_vals = generation.entries.flatMap((entry:any) => {
+                    if (y>= entry.searchSpace.length) {
+                        let new_idx = y % entry.searchSpace.length;
+                        return entry.objectiveSpace[new_idx]
+                    }
+                    else {
+                        return entry.searchSpace[y]
+                    }
+                }
             );
     
             return {
-                x: x0_vals,
-                y: x1_vals,
+                x: x_vals,
+                y: y_vals,
                 mode: 'markers',
                 type: 'scatter',         
                 name: `${generation.generationNumber}`,
             };
         });
+    }
+
+    private findIndex(name:string, run:Run):number|undefined {
+        const searchSpaceDims = run.searchSpace.dims;
+        const objectiveSpaceDims = run.objectiveSpace.dims;
+        const allDims = searchSpaceDims.concat(objectiveSpaceDims);
+        for (let i:number=0; i<allDims.length;i++) {
+            if (allDims[i].name == name) {
+                return i;
+            }
+        }
+        return undefined;
     }
 }

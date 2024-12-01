@@ -2,6 +2,9 @@
     "scopeName": "source.ol",
     "patterns": [
       {
+        "include": "#comment"
+      },
+      {
         "include": "#string"
       },
       {
@@ -21,6 +24,22 @@
       }
     ],
     "repository": {
+      "comment": {
+        "patterns": [
+          {
+            "name": "comment.line.double-slash.ol",
+            "begin": "//",
+            "end": "$",
+            "patterns": []
+          },
+          {
+            "name": "comment.block.multiline.ol",
+            "begin": "/\\*",
+            "end": "\\*/",
+            "patterns": []
+          }
+        ]
+      },
       "string": {
         "patterns": [
           {

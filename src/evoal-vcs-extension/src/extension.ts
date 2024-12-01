@@ -5,7 +5,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { ReadRun } from './visualisation/read-run';
 import { Run } from './model/run';
-import { ChartBuilder } from './visualisation/chart-builder';
+import { Dashboard } from './visualisation/dashboard';
 
 // This method is called when your extension is activated
 export function activate(context: vscode.ExtensionContext) {
@@ -32,7 +32,8 @@ export function activate(context: vscode.ExtensionContext) {
 		});
 		const readRun:ReadRun = new ReadRun();
 		let r:Run = await readRun.readRun();
-		createJsonWebview(context, r);
+		//createJsonWebview(context, r);
+		Dashboard.createOrShow(context.extensionUri, r);
 	});
 
 	const runEvaluation:vscode.Disposable = vscode.commands.registerCommand('evoal.runEval', (uri?: vscode.Uri) => {
@@ -89,6 +90,18 @@ export function activate(context: vscode.ExtensionContext) {
 			scriptBuilder.loadConfiguration();
 		}
 	});
+
+	if (vscode.window.registerWebviewPanelSerializer) {
+		// Make sure we register a serializer in activation event
+		vscode.window.registerWebviewPanelSerializer(Dashboard.viewType, {
+			async deserializeWebviewPanel(webviewPanel: vscode.WebviewPanel, state: unknown) {
+				console.log(`Got state: ${state}`);
+				// Reset the webview options so we use latest uri for `localResourceRoots`.
+				webviewPanel.webview.options = Dashboard.getWebviewOptions(context.extensionUri);
+				Dashboard.revive(webviewPanel, context.extensionUri);
+			}
+		});
+	}
 }
 
 export function deactivate() {}
@@ -185,164 +198,4 @@ function findFilesWithExtension(folderPath: string, extension: string): string[]
 	// If no files found, return undefined
 	vscode.window.showWarningMessage(`No ${extension} files found in the selected folder.`);
 	return undefined;
-  }
-
-  function createJsonWebview(context: vscode.ExtensionContext, run:Run) {
-	const panel = vscode.window.createWebviewPanel(
-	  'jsonTableView',
-	  'JSON Data Viewer',
-	  vscode.ViewColumn.One,
-	  { enableScripts: true }
-	);
-  
-	panel.webview.html = getWebviewContent(run);
-  }
-  
-  function getWebviewContent(run: Run): string {
-
-	let searchSpaceCols:string = run.searchSpace.dims.flatMap((dim) => {
-		return `<th>${dim.name}</th>`
-	}).join('');
-
-	let objectiveSpaceCols:string = run.objectiveSpace.dims.flatMap((dim) => {
-		return `<th>${dim.name}</th>`
-	}).join('');
-
-	const tableRows = run.generations.flatMap((generation) => {
-		// Add a row for each History entry in the Generation
-		return generation.entries.map((entry) => {
-			// Generate <td> cells for searchSpace
-			const searchSpaceCells = entry.searchSpace
-				.map(item => `<td>${item}</td>`)
-				.join('');
-	
-			// Generate <td> cells for objectiveSpace
-			const objectiveSpaceCells = entry.objectiveSpace
-				.map(item => `<td>${item}</td>`)
-				.join('');
-	
-			// Create the row with all cells
-			return `
-				<tr>
-					<td>${generation.generationNumber}</td>
-					${searchSpaceCells}
-					${objectiveSpaceCells}
-					<td>${entry.individual.id}</td>
-				</tr>
-			`;
-		});
-	}).join(''); 
-
-	const chartBuilder = new ChartBuilder();
-	const chart_script = chartBuilder.getHtml("2D-SCATTER", run);
-
-    // Generate the complete table & visualisation
-	//NOTE: need programmatic chart builder
-	return `
-			<!DOCTYPE html>
-			<html lang="en">
-			<head>
-				<meta charset="UTF-8">
-				<meta name="viewport" content="width=device-width, initial-scale=1.0">
-				<title>Run Data Viewer</title>
-				<style>
-					table {
-						width: 100%;
-						border-collapse: collapse;
-						margin-bottom: 20px;
-					}
-					th, td {
-						border: 1px solid #ddd;
-						padding: 8px;
-						text-align: left;
-					}
-					th {
-						background-color: #f2f2f2;
-					}
-					#chartContainer {
-						width: 100%;
-						max-width: 800px;
-						margin: 0 auto;
-					}
-
-					.collapsible {
-						background-color: #4CAF50;
-						color: white;
-						padding: 10px;
-						cursor: pointer;
-						width: 25%;
-						border: none;
-						outline: none;
-						font-size: 15px;
-						margin-bottom: 10px;
-						margin-right: 0;
-					}
-
-					.collapsible-container {
-						text-align:right;
-						position: relative; 
-					}
-
-					.active, .collapsible:hover {
-						background-color: #3e8e41;
-					}
-
-					.content {
-						display: "block";
-					}
-
-					.collapsible-section {
-						margin-bottom: 20px;
-					}
-				</style>
-			</head>
-			<body>
-				<h1>Run Data Viewer</h1>
-
-				<div class="collapsible-container">
-				<button class="collapsible">Hide Table</button>
-				</div>
-
-				<!-- Table Section -->
-				<div class=content>
-				<table>
-					<thead>
-						<tr>
-							<th>Generation Number</th>
-						${searchSpaceCols}
-						${objectiveSpaceCols}
-							<th>Individual</th>
-						</tr>
-					</thead>
-					<tbody>
-						${tableRows}
-					</tbody>
-				</table>
-				</div>
-
-				<!-- Boxplot Visualization Section -->
-				<div id="chartContainer">
-					<div id="chart"></div>
-				</div>
-
-				<script src="https://cdn.jsdelivr.net/npm/plotly.js-dist@2.18.2/plotly.min.js"></script>
-				<script>
-					var collapse_button = document.getElementsByClassName("collapsible")[0];
-					var table_content = document.getElementsByClassName("content")[0];
-
-					collapse_button.addEventListener("click", function() {
-						if (table_content.style.display === "none") {
-							content.style.display = "block"; 
-							collapse_button.innerHTML = "Hide Table"; 
-						} else {
-							table_content.style.display = "none"; 
-							collapse_button.innerHTML = "Show Table"; 
-						}
-					});
-
-					${chart_script}
-				</script>
-			</body>
-			</html>
-		`;
   }
