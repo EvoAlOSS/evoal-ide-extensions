@@ -17,7 +17,7 @@ export class Dashboard {
     public static readonly viewType = 'dash';
     public run:Run | undefined;
 
-    public chartConfigs:ChartConfig[] = [];
+    public configuredCharts:ChartConfig[] = [];
     public currentId:number = 0;
 
 
@@ -47,20 +47,57 @@ export class Dashboard {
         this._panel.webview.onDidReceiveMessage((message) => {
             switch (message.type) {
                 case 'add-chart':
-                    console.log('User selected chart type:', message.chartType);
-                    console.log("x-axis: ", message.x);
-                    console.log("y-axis: ", message.y);
                     if (message.chartType == "GENBOX" || this.validateDimensions([message.x, message.y], run)) {
+                        const chartConfig = new ChartConfig(message.chartType, message.x, message.y)
                         const chartBuilder = new ChartBuilder();
-                        const chartTemplate:ChartTemplate = chartBuilder.getTemplate(new ChartConfig(message.chartType, message.x, message.y), run, this.currentId);
+                        console.log("creating chart with id: ", this.currentId);
+                        const chartTemplate:ChartTemplate = chartBuilder.getTemplate(chartConfig, run, this.currentId);
                         this._panel.webview.postMessage({ type: 'add-chart',  data: chartTemplate});
+                        chartConfig.id = this.currentId;
+                        this.configuredCharts.push(chartConfig);
+                        this.updateChartConfigurations();
                         this.currentId++;
                     } else {
                         vscode.window.showErrorMessage(`Invalid dimension names!`);
                     }
+                case 'remove-chart':
+                    if (message.id != undefined) {
+                        console.log("removing chart ", message.id);
+                        this.configuredCharts = this.configuredCharts.filter((config) => config.id != message.id);
+                        this.updateChartConfigurations();
+                    }
             }
         });
 
+    }
+
+    public getChartConfigurations():void {
+        console.log("loading charts from settings")
+        const workspaceConfigurations = vscode.workspace.getConfiguration('evoal');
+        this.configuredCharts = workspaceConfigurations.get('chartConfigs', []); 
+        this.updateChartIds();
+    }
+
+    public updateChartConfigurations():void {
+        const workspaceConfigurations = vscode.workspace.getConfiguration('evoal');
+        workspaceConfigurations.update('chartConfigs', this.configuredCharts, vscode.ConfigurationTarget.Workspace)
+            .then(() => {
+                console.log('Chart configurations saved.');
+            }, (error) => {
+                console.error('Failed to save chart configurations:', error);
+            });
+    }
+
+    public updateChartIds():void {
+        //console.log("updating ids")
+        let i:number = 0;
+        for (; i<this.configuredCharts.length; i++) {
+            //console.log("assigning id ", i);
+            this.configuredCharts[i].id = i;
+        }
+        //console.log("setting current id to ", i);
+        this.currentId = i; 
+        this.updateChartConfigurations();
     }
 
     public validateDimensions(dims:string[], run:Run|undefined):boolean {
@@ -133,6 +170,18 @@ export class Dashboard {
         console.log("updating panel...")
 		const webview = this._panel.webview;
         this._updateDash(webview, run);
+        //add pre-configured charts to webview AFTER html is set
+        this.getChartConfigurations();
+        setTimeout(() => {
+            // Add pre-configured charts to webview AFTER the delay
+            for (let config of this.configuredCharts) {
+                console.log(config);
+                console.log("Building chart and posting add message...");
+                const chartBuilder = new ChartBuilder();
+                const chartTemplate: ChartTemplate = chartBuilder.getTemplate(config, run, config.id);
+                this._panel.webview.postMessage({ type: 'add-chart', data: chartTemplate });
+            }
+        }, 1000);
 	}
 
 	private _updateDash(webview: vscode.Webview, run:Run|undefined) {
@@ -205,7 +254,7 @@ export class Dashboard {
 		const stylePathUri = webview.asWebviewUri(stylePath);
 
         const table = this.makeTable(run);
-
+        console.log("renewing html");
 		return `<!DOCTYPE html>
 			<html lang="en">
 			<head>

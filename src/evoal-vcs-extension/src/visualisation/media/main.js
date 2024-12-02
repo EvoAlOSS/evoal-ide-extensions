@@ -76,7 +76,9 @@ document.addEventListener("click", function (event) {
     if (event.target.classList.contains("close-chart-btn")) {
         const chartContainer = event.target.closest(".single-chart-container");
         if (chartContainer) {
+            const id = chartContainer.id;
             chartContainer.remove();
+            vscode.postMessage({ type: 'remove-chart', id: id});
         }
     }
 });

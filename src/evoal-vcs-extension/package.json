@@ -105,6 +105,11 @@
             "type": "integer",
             "default": 10,
             "description": "Number of iterations when running evaluation"
+          },
+          "evoal.chartConfigs": {
+                "type": "array",
+                "description": "List of chart configurations for the current workspace.",
+                "default": []
           }
       }
     },
