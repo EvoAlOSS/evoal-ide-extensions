@@ -1,9 +1,9 @@
 import * as vscode from 'vscode';
 import { Run } from '../model/run';
-import { ChartBuilder } from './chart-builder';
-import { ChartConfig } from './chart-config';
-import { ChartData } from './chart-data';
+import { ChartBuilder } from '../visualisation/charts/chart-builder';
+import { ChartConfig } from './charts/chart-config';
 import { Space } from '../model/space';
+import { ChartTemplate } from './charts/chart-template';
 
 export class Dashboard {
 
@@ -18,6 +18,7 @@ export class Dashboard {
     public run:Run | undefined;
 
     public chartConfigs:ChartConfig[] = [];
+    public currentId:number = 0;
 
 
     private constructor(panel: vscode.WebviewPanel, extensionUri: vscode.Uri, run?:Run) {
@@ -50,17 +51,13 @@ export class Dashboard {
                     console.log("x-axis: ", message.x);
                     console.log("y-axis: ", message.y);
                     if (message.chartType == "GENBOX" || this.validateDimensions([message.x, message.y], run)) {
-                        this.chartConfigs.push(new ChartConfig(message.chartType, message.x, message.y));
-                        console.log("chart configs length = ", this.chartConfigs.length);
-                        this._update(run);
+                        const chartBuilder = new ChartBuilder();
+                        const chartTemplate:ChartTemplate = chartBuilder.getTemplate(new ChartConfig(message.chartType, message.x, message.y), run, this.currentId);
+                        this._panel.webview.postMessage({ type: 'add-chart',  data: chartTemplate});
+                        this.currentId++;
                     } else {
                         vscode.window.showErrorMessage(`Invalid dimension names!`);
                     }
-                case 'remove-chart':
-                    console.log('User wants to remove chart: ', message.id);
-                    this.chartConfigs = this.chartConfigs.filter((config) => config.id != message.id);
-                    console.log(this.chartConfigs);
-                    this._update(run);
             }
         });
 
@@ -207,14 +204,6 @@ export class Dashboard {
 		// Uri to load styles into webview
 		const stylePathUri = webview.asWebviewUri(stylePath);
 
-        const chartBuilder = new ChartBuilder();
-        const chart_data:ChartData = chartBuilder.getCharts(this.chartConfigs, run);
-
-        //update chart config ids
-        for (let i:number = 0; i<chart_data.ids.length;i++) {
-            this.chartConfigs[i].id = chart_data.ids[i];
-        }
-
         const table = this.makeTable(run);
 
 		return `<!DOCTYPE html>
@@ -271,14 +260,10 @@ export class Dashboard {
 				</div>
 
 				<div id="chartContainer">
-					 ${chart_data.body}
 				</div>
 
                 <script src="https://cdn.jsdelivr.net/npm/plotly.js-dist@2.18.2/plotly.min.js"></script>
                 <script src=${scriptUri}></script>
-                <script>   
-                    ${chart_data.script}
-                </script>
 			</body>
 			</html>`;
 	}

@@ -1,53 +1,23 @@
-import { Generation } from "../model/generation";
-import { Run } from "../model/run";
-import { Space } from "../model/space";
+import { Generation } from "../../model/generation";
+import { Run } from "../../model/run";
+import { Space } from "../../model/space";
 import { ChartConfig } from "./chart-config";
-import { ChartData } from "./chart-data";
+import { ChartTemplate } from "./chart-template";
+import { ChartType } from "./chart-type";
 
 export class ChartBuilder {
-
-    public getHtml(config:ChartConfig, r:Run|undefined, id:number):ChartData {
+    public getTemplate(config:ChartConfig, r:Run|undefined, id:number):ChartTemplate {
         const run = r ?? new Run(new Space([]), new Space([]));
         switch (config.chartType) {
-            case "GENBOX": return this.generationBox(run, id);
-            case "2D-SCATTER": return this.scatter2D(config.x, config.y, run, id);
+            case ChartType.GENBOX: return this.generationBox(run, id);
+            case ChartType.TWODSCATTER: return this.scatter2D(config.x, config.y, run, id);
             default: return this.generationBox(run, id);
         }
     }
 
-    public getCharts(chartConfigs:ChartConfig[], run:Run|undefined):ChartData {
-        let allCharts:ChartData = new ChartData("", "");
-        let id:number = 0;
-        for (let config of chartConfigs) {
-            let chartData:ChartData = this.getHtml(config, run, id);
-            allCharts.addChart(chartData);
-            id= id + 1;
-        }
-        return allCharts;
-    }
-
-    public generationBox(run:Run, id:number):ChartData {
+    public generationBox(run:Run, id:number):ChartTemplate {
         const traces = this.createBoxplotTraces(run.generations);
-        const body:string = `<div class="single-chart-container" id=${id}>
-                                <button class="close-chart-btn">&times;</button>
-                                <div id="chart${id}"></div>
-                            </div>`;
-        const script:string = `const data${id} = ${JSON.stringify(traces)};
-					
-					const layout${id} = {
-						title: 'Boxplot of Objective Space per Generation',
-						xaxis: {
-							title: 'Generation',
-						},
-						yaxis: {
-							title: 'Objective Space Value',
-						},
-					};
-
-					Plotly.newPlot('chart${id}', data${id}, layout${id});`
-        const data = new ChartData(body, script);
-        data.ids.push(id);
-        return data;
+        return new ChartTemplate(id, 'Objective Value per Generation', 'Generation', 'Objective Value', traces, 2, ChartType.GENBOX);
     }
 
     private createBoxplotTraces(generations: Generation[]): any[] {
@@ -65,7 +35,7 @@ export class ChartBuilder {
         });
     }
 
-    private scatter2D(x:string, y:string, run:Run, id:number):ChartData {
+    private scatter2D(x:string, y:string, run:Run, id:number):ChartTemplate {
         const index_x:number|undefined = this.findIndex(x, run);
         const index_y:number|undefined = this.findIndex(y, run);
         if (index_x == undefined || index_y == undefined) {
@@ -73,26 +43,7 @@ export class ChartBuilder {
         }
 
         const traces = this.createScatter2DTraces(run.generations, index_x, index_y);
-        const body:string = `<div class="single-chart-container" id=${id}>
-                                <button class="close-chart-btn">&times;</button>
-                                <div id="chart${id}"></div>
-                            </div>`;
-        const script:string =  `const data${id} = ${JSON.stringify(traces)};
-					
-					const layout${id} = {
-						title: 'Scatter Plot of Search Space per Generation',
-						xaxis: {
-							title: '${x}',
-						},
-						yaxis: {
-							title: '${y}',
-						},
-					};
-
-					Plotly.newPlot('chart${id}', data${id}, layout${id});`
-        const data = new ChartData(body, script);
-        data.ids.push(id);
-        return data;
+        return new ChartTemplate(id, 'Individuals Scatter Plot', x, y, traces, 2, ChartType.TWODSCATTER);
     }
 
     private createScatter2DTraces(generations: Generation[], x:number, y:number): any[] {

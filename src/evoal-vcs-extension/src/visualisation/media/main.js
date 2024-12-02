@@ -7,30 +7,43 @@ const chartTypeSelect = document.getElementById("chartType");
 const closeBtn = document.getElementsByClassName("close-btn")[0];
 const vscode = acquireVsCodeApi();
 
-// Load saved state from localStorage
+// TABLE VIEW
 const tableState = localStorage.getItem("tableState");
 
-// Apply the saved state on page load
 if (tableState === "hidden") {
-    table_content.style.display = "none"; // Hide the table initially
-    collapse_button.innerHTML = "Show Table"; // Change the button text to "Show Table"
+    table_content.style.display = "none"; 
+    collapse_button.innerHTML = "Show Table"; 
 } else {
-    table_content.style.display = "block"; // Show the table initially
-    collapse_button.innerHTML = "Hide Table"; // Change the button text to "Hide Table"
+    table_content.style.display = "block"; 
+    collapse_button.innerHTML = "Hide Table"; 
 }
 
 collapse_button.addEventListener("click", function() {
     if (table_content.style.display === "none") {
         table_content.style.display = "block";
         collapse_button.innerHTML = "Hide Table";
-        localStorage.setItem("tableState", "visible"); // Save the state to localStorage
+        localStorage.setItem("tableState", "visible"); 
     } else {
         table_content.style.display = "none";
         collapse_button.innerHTML = "Show Table";
-        localStorage.setItem("tableState", "hidden"); // Save the state to localStorage
+        localStorage.setItem("tableState", "hidden");
     }
 });
 
+
+// MESSAGES
+window.addEventListener('message', event => {
+    const message = event.data; 
+
+    switch (message.type) {
+      case 'add-chart':
+        addChart(message.data); 
+        break;
+    }
+});
+
+
+// ADD CHART FORM
 add_chart_button.addEventListener("click", function() {
     modal.style.display = "block";
 });
@@ -58,13 +71,53 @@ chartForm.addEventListener("submit", (event) => {
     vscode.postMessage({ type: 'add-chart', chartType: chartType, x: xAxis, y: yAxis });
 });
 
+// REMOVE CHART
 document.addEventListener("click", function (event) {
     if (event.target.classList.contains("close-chart-btn")) {
         const chartContainer = event.target.closest(".single-chart-container");
         if (chartContainer) {
-            const chartId = chartContainer.id;
-            vscode.postMessage({ type: 'remove-chart', id: chartId });
             chartContainer.remove();
         }
     }
 });
+
+// ADD CHART
+function addChart(template) {
+    const id = template.id;
+    const title = template.title;
+    const x_axis_label = template.x_axis_label;
+    const y_axis_label = template.y_axis_label;
+    const traces = template.traces;
+
+    addChartContainer(id);
+    generatePlotlyChart(id, title, x_axis_label, y_axis_label, traces);
+    Plotly.addChart();
+}
+
+function addChartContainer(id) {
+    const body = `<div class="single-chart-container" id=${id}>
+                                <button class="close-chart-btn">&times;</button>
+                                <div id="chart${id}"></div>
+                            </div>`;
+
+    const chartContainer = document.getElementById("chartContainer");
+    if (chartContainer) {
+        chartContainer.insertAdjacentHTML("beforeend", body);
+    } else {
+        console.error("chartContainer not found");
+    }
+}
+
+function generatePlotlyChart(id, title, x_label, y_label, traces) {
+    const data = traces;
+    const layout = {
+        title: title,
+        xaxis: {
+            title: x_label,
+        },
+        yaxis: {
+            title: y_label
+        },
+    };
+    Plotly.newPlot(`chart${id}`, data, layout);
+}
