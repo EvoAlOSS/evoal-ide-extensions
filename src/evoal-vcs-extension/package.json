@@ -16,27 +16,47 @@
   ],
   "main": "./out/extension.js",
   "contributes": {
-  "languages": [
+    "languages": [
       {
         "id": "optlang",
-        "aliases": ["OPTLANG", "optlang"],
-        "extensions": [".ol"],
+        "aliases": [
+          "OPTLANG",
+          "optlang"
+        ],
+        "extensions": [
+          ".ol"
+        ],
         "configuration": "./ol-configuration.json"
       },
       {
         "id": "mllang",
-        "aliases": ["MLLANG", "mllang"],
-        "extensions": [".mll"]
+        "aliases": [
+          "MLLANG",
+          "mllang"
+        ],
+        "extensions": [
+          ".mll"
+        ]
       },
       {
         "id": "genlang",
-        "aliases": ["GENLANG", "genlang"],
-        "extensions": [".generator"]
+        "aliases": [
+          "GENLANG",
+          "genlang"
+        ],
+        "extensions": [
+          ".generator"
+        ]
       },
       {
         "id": "datalang",
-        "aliases": ["DATALANG", "datalang"],
-        "extensions": [".ddl"]
+        "aliases": [
+          "DATALANG",
+          "datalang"
+        ],
+        "extensions": [
+          ".ddl"
+        ]
       }
     ],
     "commands": [
@@ -59,58 +79,63 @@
     ],
     "menus": {
       "explorer/context": [
-         {
-            "command": "evoal.runAlg",
-            "when": "resourceLangId == optlang || resourceLangId == mllang || resourceLangId == genlang",
-            "group": "navigation"
-          },
-          {
-            "command": "evoal.runEval",
-            "when": "resourceLangId == optlang",
-            "group": "navigation"
-          },
-          {
-            "command": "evoal.runWithSurrogate",
-            "when": "resourceLangId == optlang",
-            "group": "navigation"
-          },
-          {
-            "command": "evoal.setSurrogateFolder",
-            "when": "resourceLangId == optlang",
-            "group": "navigation"
-          }
+        {
+          "command": "evoal.runAlg",
+          "when": "resourceLangId == optlang || resourceLangId == mllang || resourceLangId == genlang",
+          "group": "navigation"
+        },
+        {
+          "command": "evoal.runEval",
+          "when": "resourceLangId == optlang",
+          "group": "navigation"
+        },
+        {
+          "command": "evoal.runWithSurrogate",
+          "when": "resourceLangId == optlang",
+          "group": "navigation"
+        },
+        {
+          "command": "evoal.setSurrogateFolder",
+          "when": "resourceLangId == optlang",
+          "group": "navigation"
+        }
       ]
     },
     "configuration": {
       "type": "object",
       "title": "EvoAl Settings",
       "properties": {
-          "evoal.home": {
-              "type": "string",
-              "default": "",
-              "description": "Path to the EvoAl home."
-          },
-          "evoal.logging": {
-            "type": "string",
-            "enum": ["ERROR", "WARN", "INFO", "DEBUG"],
-            "default": "ERROR",
-            "description": "Set EvoAl's logging level"
-          },
-          "evoal.debug": {
-            "type": "boolean",
-            "default": false,
-            "description": "enable EVOAL_DEBUG"
-          },
-          "evoal.evaluations": {
-            "type": "integer",
-            "default": 10,
-            "description": "Number of iterations when running evaluation"
-          },
-          "evoal.chartConfigs": {
-                "type": "array",
-                "description": "List of chart configurations for the current workspace.",
-                "default": []
-          }
+        "evoal.home": {
+          "type": "string",
+          "default": "",
+          "description": "Path to the EvoAl home."
+        },
+        "evoal.logging": {
+          "type": "string",
+          "enum": [
+            "ERROR",
+            "WARN",
+            "INFO",
+            "DEBUG"
+          ],
+          "default": "ERROR",
+          "description": "Set EvoAl's logging level"
+        },
+        "evoal.debug": {
+          "type": "boolean",
+          "default": false,
+          "description": "enable EVOAL_DEBUG"
+        },
+        "evoal.evaluations": {
+          "type": "integer",
+          "default": 10,
+          "description": "Number of iterations when running evaluation"
+        },
+        "evoal.chartConfigs": {
+          "type": "array",
+          "description": "List of chart configurations for the current workspace.",
+          "default": []
+        }
       }
     },
     "grammars": [
@@ -134,14 +159,17 @@
     "test": "vscode-test"
   },
   "devDependencies": {
-    "@types/vscode": "^1.94.0",
     "@types/mocha": "^10.0.9",
     "@types/node": "20.x",
+    "@types/vscode": "^1.94.0",
     "@typescript-eslint/eslint-plugin": "^8.10.0",
     "@typescript-eslint/parser": "^8.7.0",
-    "eslint": "^9.13.0",
-    "typescript": "^5.6.3",
     "@vscode/test-cli": "^0.0.10",
-    "@vscode/test-electron": "^2.4.1"
+    "@vscode/test-electron": "^2.4.1",
+    "eslint": "^9.13.0",
+    "typescript": "^5.6.3"
+  },
+  "dependencies": {
+    "simple-statistics": "^7.8.7"
   }
 }

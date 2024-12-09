@@ -1,9 +1,11 @@
+import { title } from "process";
 import { Generation } from "../../model/generation";
 import { Run } from "../../model/run";
 import { Space } from "../../model/space";
 import { ChartConfig } from "./chart-config";
 import { ChartTemplate } from "./chart-template";
 import { ChartType } from "./chart-type";
+import {sampleCorrelation, sampleCovariance} from 'simple-statistics';
 
 export class ChartBuilder {
     public getTemplate(config:ChartConfig, r:Run|undefined, id:number):ChartTemplate {
@@ -11,8 +13,65 @@ export class ChartBuilder {
         switch (config.chartType) {
             case ChartType.GENBOX: return this.generationBox(run, id);
             case ChartType.TWODSCATTER: return this.scatter2D(config.x, config.y, run, id);
+            case ChartType.HEATMAPCOR: return this.heatmap(true, run, id, config.chartType);
+            case ChartType.HEATMAPCOV: return this.heatmap(false, run, id, config.chartType);
             default: return this.generationBox(run, id);
         }
+    }
+
+    public heatmap(cor: boolean, run: Run, id: number, chartType:ChartType): ChartTemplate {
+        console.log("generating heatmap...");
+        const chart_title:string = (cor) ? 'Correlation' : 'Covariance';
+        const traces = this.calculateHeatmapData(run, cor);
+        const dim_count:number = run.objectiveSpace.dims.length + run.searchSpace.dims.length;
+        return new ChartTemplate(id, chart_title, '', '', traces, dim_count, chartType);
+    }
+
+    private calculateHeatmapData(run:Run, cor:boolean) {
+        let search_space_names:string[] = run.searchSpace.dims.map((dim) => dim.name);
+        let objective_space_names:string[] = run.objectiveSpace.dims.map((dim) => dim.name);
+
+        //add data in proper order to data array
+        const data:number[][] = [];
+        for (let i:number = 0; i<search_space_names.length; i++) {
+            const dim_data:any[] = run.generations.flatMap(gen => gen.entries.map(entry => {
+                return entry.searchSpace[i]}));
+            data.push(dim_data);
+        }
+
+        for (let i:number = 0; i<objective_space_names.length; i++) {
+            const dim_data:any[] = run.generations.flatMap(gen => gen.entries.map(entry => {
+                return entry.objectiveSpace[i]}));
+            data.push(dim_data);
+        }
+
+        //all dimension names in proper order
+        const dim_names:string[] = search_space_names.concat(objective_space_names);
+
+        const correlation_matrix:number[][] = this.calculateMatrix(data, cor);
+
+        
+        return [{
+            x: dim_names,
+            y: dim_names,
+            z: correlation_matrix,
+            mode: 'markers',
+            type: 'heatmap'
+        }];
+
+    }
+
+    private calculateMatrix(data: number[][], cor:boolean): number[][] {
+        const numDimensions = data.length;
+        const matrix: number[][] = Array.from({ length: numDimensions }, () => Array(numDimensions).fill(0));
+    
+        for (let i = 0; i < numDimensions; i++) {
+            for (let j = 0; j < numDimensions; j++) {
+                matrix[i][j] = (cor) ? sampleCorrelation(data[i], data[j]) : sampleCovariance(data[i], data[j]);
+            }
+        }
+        console.log("matrix: ", matrix);
+        return matrix;
     }
 
     public generationBox(run:Run, id:number):ChartTemplate {

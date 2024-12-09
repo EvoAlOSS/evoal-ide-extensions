@@ -1,4 +1,6 @@
 export enum ChartType {
     TWODSCATTER = "2D-SCATTER",
-    GENBOX = "GENBOX"
+    GENBOX = "GENBOX",
+    HEATMAPCOR = "HEATMAPCOR",
+    HEATMAPCOV = "HEATMAPCOV"
 }

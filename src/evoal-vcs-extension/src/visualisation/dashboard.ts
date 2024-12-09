@@ -46,8 +46,13 @@ export class Dashboard {
 
         this._panel.webview.onDidReceiveMessage((message) => {
             switch (message.type) {
+                case 'dom-ready':
+                    console.log("DOM READY EVENT!");
+                    this.initialiseCharts(run);
+                    break;
                 case 'add-chart':
-                    if (message.chartType == "GENBOX" || this.validateDimensions([message.x, message.y], run)) {
+                    console.log("ADD MESSAGE RECEIVED:", message);
+                    if (message.chartType == "GENBOX" || message.chartType == "HEATMAPCOR" || message.chartType == "HEATMAPCOV" || this.validateDimensions([message.x, message.y], run)) {
                         const chartConfig = new ChartConfig(message.chartType, message.x, message.y)
                         const chartBuilder = new ChartBuilder();
                         console.log("creating chart with id: ", this.currentId);
@@ -57,8 +62,10 @@ export class Dashboard {
                         this.configuredCharts.push(chartConfig);
                         this.updateChartConfigurations();
                         this.currentId++;
+                        break;
                     } else {
                         vscode.window.showErrorMessage(`Invalid dimension names!`);
+                        break;
                     }
                 case 'remove-chart':
                     if (message.id != undefined) {
@@ -66,9 +73,9 @@ export class Dashboard {
                         this.configuredCharts = this.configuredCharts.filter((config) => config.id != message.id);
                         this.updateChartConfigurations();
                     }
+                    break;
             }
         });
-
     }
 
     public getChartConfigurations():void {
@@ -89,13 +96,10 @@ export class Dashboard {
     }
 
     public updateChartIds():void {
-        //console.log("updating ids")
         let i:number = 0;
         for (; i<this.configuredCharts.length; i++) {
-            //console.log("assigning id ", i);
             this.configuredCharts[i].id = i;
         }
-        //console.log("setting current id to ", i);
         this.currentId = i; 
         this.updateChartConfigurations();
     }
@@ -124,16 +128,21 @@ export class Dashboard {
 
 		// If we already have a panel, show it.
 		if (Dashboard.currentPanel) {
+            console.log("REVEALING panel")
 			Dashboard.currentPanel._panel.reveal(column);
 			return;
 		}
 
 		// Otherwise, create a new panel.
+        console.log("CREATING panel")
 		const panel = vscode.window.createWebviewPanel(
 			Dashboard.viewType,
 			'Optimisation Dashboard',
 			column || vscode.ViewColumn.One,
-			this.getWebviewOptions(extensionUri),
+			{
+                enableScripts: true,
+                retainContextWhenHidden: true
+              }
 		);
 		Dashboard.currentPanel = new Dashboard(panel, extensionUri, run);
 	}
@@ -141,18 +150,17 @@ export class Dashboard {
     public static getWebviewOptions(extensionUri: vscode.Uri): vscode.WebviewOptions {
         return {
             // Enable javascript in the webview
-            enableScripts: true,
-    
-            // And restrict the webview to only loading content from our extension's `media` directory.
-            //localResourceRoots: [vscode.Uri.joinPath(extensionUri, 'src', 'visualisation', 'media')]
+            enableScripts: true
         };
     }
 
 	public static revive(panel: vscode.WebviewPanel, extensionUri: vscode.Uri) {
+        console.log("REVIVING panel");
 		Dashboard.currentPanel = new Dashboard(panel, extensionUri);
 	}
 
     public dispose() {
+        console.log("DISPOSING panel");
 		Dashboard.currentPanel = undefined;
 
 		// Clean up our resources
@@ -166,27 +174,29 @@ export class Dashboard {
 		}
 	}
 
+    private initialiseCharts(run:Run|undefined) {
+        console.log("INITIALISING CHARTS");
+        this.getChartConfigurations();
+
+        // Add pre-configured charts to webview AFTER the delay
+        for (let config of this.configuredCharts) {
+            console.log(config);
+            console.log("Building chart and posting add message...");
+            const chartBuilder = new ChartBuilder();
+            const chartTemplate: ChartTemplate = chartBuilder.getTemplate(config, run, config.id);
+            this._panel.webview.postMessage({ type: 'add-chart', data: chartTemplate });
+        }
+    }
+
 	private _update(run:Run|undefined) {
         console.log("updating panel...")
 		const webview = this._panel.webview;
         this._updateDash(webview, run);
-        //add pre-configured charts to webview AFTER html is set
-        this.getChartConfigurations();
-        setTimeout(() => {
-            // Add pre-configured charts to webview AFTER the delay
-            for (let config of this.configuredCharts) {
-                console.log(config);
-                console.log("Building chart and posting add message...");
-                const chartBuilder = new ChartBuilder();
-                const chartTemplate: ChartTemplate = chartBuilder.getTemplate(config, run, config.id);
-                this._panel.webview.postMessage({ type: 'add-chart', data: chartTemplate });
-            }
-        }, 1000);
 	}
 
-	private _updateDash(webview: vscode.Webview, run:Run|undefined) {
+	private async _updateDash(webview: vscode.Webview, run:Run|undefined) {
 		this._panel.title = 'Run Dashboard';
-		this._panel.webview.html = this._getHtmlForWebview(webview, run);
+		this._panel.webview.html = await this._getHtmlForWebview(webview, run);
 	}
 
     private makeTable(run:Run|undefined) {
@@ -240,7 +250,7 @@ export class Dashboard {
                 </table>`
     }
 
-	private _getHtmlForWebview(webview: vscode.Webview, run:Run|undefined) {
+	private async _getHtmlForWebview(webview: vscode.Webview, run:Run|undefined) {
 		// Local path to main script run in the webview
 		const scriptPathOnDisk = vscode.Uri.joinPath(this._extensionUri, 'src', 'visualisation', 'media', 'main.js');
         
@@ -288,6 +298,8 @@ export class Dashboard {
                             <select id="chartType" name="chartType">
                                 <option value="GENBOX">Generations Boxplot</option>
                                 <option value="2D-SCATTER">Scatter Plot</option>
+                                <option value="HEATMAPCOR">Correlation Heatmap</option>
+                                <option value="HEATMAPCOV">Covariance Heatmap</option>
                             </select>
 
                             <div id="scatterOptions" style="display: none; margin-top: 10px;">

@@ -30,6 +30,8 @@ export function activate(context: vscode.ExtensionContext) {
 	        }
 			outputChannel.appendLine(`Output:\n${stdout}`);
 		});
+
+		//TODO switch for generator files?
 		const readRun:ReadRun = new ReadRun();
 		let r:Run = await readRun.readRun();
 		//createJsonWebview(context, r);

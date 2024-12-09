@@ -7,6 +7,11 @@ const chartTypeSelect = document.getElementById("chartType");
 const closeBtn = document.getElementsByClassName("close-btn")[0];
 const vscode = acquireVsCodeApi();
 
+
+window.addEventListener('DOMContentLoaded', () => {
+    vscode.postMessage({ type: 'dom-ready' });
+});
+
 // TABLE VIEW
 const tableState = localStorage.getItem("tableState");
 
