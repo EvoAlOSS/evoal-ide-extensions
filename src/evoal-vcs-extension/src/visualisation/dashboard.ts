@@ -4,6 +4,7 @@ import { ChartBuilder } from '../visualisation/charts/chart-builder';
 import { ChartConfig } from './charts/chart-config';
 import { Space } from '../model/space';
 import { ChartTemplate } from './charts/chart-template';
+import { Dimension } from '../model/dimension';
 
 export class Dashboard {
 
@@ -250,6 +251,15 @@ export class Dashboard {
                 </table>`
     }
 
+    private dataDropDowns(run:Run | undefined):string {
+        if (run == undefined) return "";
+        let allDimNames:string[] = run.searchSpace.dims.concat(run.objectiveSpace.dims).map(dim => dim.name);
+        console.log(allDimNames);
+        return allDimNames.map((name:string) => {
+            return `<option value=${name}>${name}</option>`
+        }).join('');
+    }
+
 	private async _getHtmlForWebview(webview: vscode.Webview, run:Run|undefined) {
 		// Local path to main script run in the webview
 		const scriptPathOnDisk = vscode.Uri.joinPath(this._extensionUri, 'src', 'visualisation', 'media', 'main.js');
@@ -264,7 +274,9 @@ export class Dashboard {
 		const stylePathUri = webview.asWebviewUri(stylePath);
 
         const table = this.makeTable(run);
-        console.log("renewing html");
+        const dataDropDown = this.dataDropDowns(run);
+        console.log("dropdowns: ", dataDropDown)
+
 		return `<!DOCTYPE html>
 			<html lang="en">
 			<head>
@@ -304,10 +316,14 @@ export class Dashboard {
 
                             <div id="scatterOptions" style="display: none; margin-top: 10px;">
                                 <label for="xAxis">X-Axis Data:</label>
-                                <input type="text" id="xAxis" name="xAxis" placeholder="X-axis data">
+                                <select id="xAxis" name="xAxis">
+                                    ${dataDropDown}
+                                </select>
                                 
                                 <label for="yAxis">Y-Axis Data:</label>
-                                <input type="text" id="yAxis" name="yAxis" placeholder="Enter Y-axis data">
+                                <select id="yAxis" name="yAxis">
+                                    ${dataDropDown}
+                                </select>
                             </div>
 
                             <button type="submit">Add Chart</button>

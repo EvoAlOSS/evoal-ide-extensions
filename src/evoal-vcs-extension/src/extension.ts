@@ -18,7 +18,9 @@ export function activate(context: vscode.ExtensionContext) {
 
 	const run:vscode.Disposable = vscode.commands.registerCommand('evoal.runAlg', async (uri?: vscode.Uri) => {
 		scriptBuilder.showEvoAlHomeError();
-        const filePath:string|undefined = uri?.fsPath || vscode.window.activeTextEditor?.document.fileName;
+        const filePath:string = (uri?.fsPath || vscode.window.activeTextEditor?.document.fileName) ?? '';
+		const extension:string = filePath.split('.').pop() ?? '';
+		console.log("extension IN RUN SCRIPT: ", extension);
 		const script:string = scriptBuilder.buildRunScript(filePath);
 		const env:any = scriptBuilder.getEnv();
 
@@ -33,8 +35,7 @@ export function activate(context: vscode.ExtensionContext) {
 
 		//TODO switch for generator files?
 		const readRun:ReadRun = new ReadRun();
-		let r:Run = await readRun.readRun();
-		//createJsonWebview(context, r);
+		let r:Run = await readRun.readRun(extension);
 		Dashboard.createOrShow(context.extensionUri, r);
 	});
 

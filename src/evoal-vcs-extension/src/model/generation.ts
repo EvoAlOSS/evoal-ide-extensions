@@ -1,10 +1,10 @@
 import { History } from "./history";
 
 export class Generation {
-    generationNumber:Number;
+    generationNumber:number;
     entries:History[]=[];
 
-    constructor( generationNumber:Number) {
+    constructor( generationNumber:number) {
         this.generationNumber = generationNumber;
     }
 

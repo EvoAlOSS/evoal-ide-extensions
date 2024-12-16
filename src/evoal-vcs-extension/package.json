@@ -135,6 +135,17 @@
           "type": "array",
           "description": "List of chart configurations for the current workspace.",
           "default": []
+        },
+        "evoal.chartColour": {
+          "type": "string",
+          "enum": [
+            "Greens",
+            "Electric",
+            "Blackbody",
+            "YlGnBu"
+          ],
+          "default": "YlGnBu",
+          "description": "Set colour theme for dashboard charts"
         }
       }
     },

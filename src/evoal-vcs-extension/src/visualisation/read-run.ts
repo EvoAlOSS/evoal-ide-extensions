@@ -5,8 +5,10 @@ import { Run } from '../model/run';
 export class ReadRun {
 
     // Read the JSON file and parse it
-    public async readRun(): Promise<Run> {
-        const filePath = path.resolve(__dirname, '..', '..', 'src', 'visualisation', 'test_run.json');
+    public async readRun(extension:string): Promise<Run> {
+        const filePath = (extension == "ol") ? 
+        path.resolve(__dirname, '..', '..', 'src', 'visualisation', 'test_run_opt.json')
+        : path.resolve(__dirname, '..', '..', 'src', 'visualisation', 'test_run_gen.json');
         console.log('Reading: ', filePath);
         try {
             const data = await fsPromises.readFile(filePath, 'utf-8');

@@ -124,7 +124,7 @@ function generatePlotlyChart(id, title, x_label, y_label, traces) {
         },
         yaxis: {
             title: y_label
-        },
+        }
     };
     Plotly.newPlot(`chart${id}`, data, layout);
 }
