@@ -20,7 +20,7 @@ package-vsix:
   stage: deploy
   script:
     - cd src/evoal-vcs-extension/
-    - npm install --cache .npm --prefer-offline @vscode/vsce
+    - npm install --cache .npm --prefer-offline -g @vscode/vsce
     - npm ci --cache .npm --prefer-offline
     - vsce package
   artifacts:
