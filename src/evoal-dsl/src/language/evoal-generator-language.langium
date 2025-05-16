@@ -1,0 +1,53 @@
+grammar GeneratorDSL
+import 'evoal-base-language'
+import 'model-types'
+
+entry GeneratorModuleRule returns GeneratorModule:
+    (imports+=ImportRule )* "module" name=QualifiedName  "{" (pipelines+=PipelineDefinitionRule )* (statements+=StatementRule )* "}"  
+;
+
+PipelineDefinitionRule returns PipelineDefinition:
+    'pipeline' name=StringOrId  '[' steps+=StepRule * ']'  
+;
+
+StepRule returns Step:
+    'step' '{' 'component' instance=InstanceLiteralRule  ('reads' '[' (reads+=DataReferenceRule  (',' reads+=DataReferenceRule  )* )? ']' ';' )? ('writes' '[' (writes+=DataReferenceRule  (',' writes+=DataReferenceRule  )* )? ']' ';' )? '}'  
+;
+
+StatementRule returns Statement:
+    ForStatementRule | ApplyStatementRule 
+;
+
+ForStatementRule returns ForStatement:
+    'for' name=ID  'in' range=RangeRule  'loop' (statements+=StatementRule )* 'end'  
+;
+
+RangeRule returns Range:
+    CounterRangeRule | LiteralRangeRule 
+;
+
+LiteralRangeRule returns LiteralRange:
+    '[' elements+=LiteralRule  (',' elements+=LiteralRule  )* ']'  
+;
+
+CounterRangeRule returns CounterRange:
+    '[' start=IntegerLiteralRule  'to' end=IntegerLiteralRule  ']'  
+;
+
+ApplyStatementRule returns ApplyStatement:
+    'write' file=STRING  'with' count=IntegerLiteralRule  'samples' 'from' 'executing' '[' pipelines+=LiteralRule  (',' pipelines+=LiteralRule  )* ']' ';'  
+;
+
+LiteralRule returns Literal:
+    NumberLiteralRule | StringLiteralRule | BooleanLiteralRule | InstanceLiteralRule | PipelineDefinitionReferenceRule | VariableReferenceRule 
+;
+
+PipelineDefinitionReferenceRule returns PipelineDefinitionReference:
+    'pipeline' pipeline=[PipelineDefinition:QualifiedName ]  
+;
+
+VariableReferenceRule returns VariableReference:
+    loop=[ForStatement:ID ] 
+;
+
+

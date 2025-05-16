@@ -1,0 +1,72 @@
+{
+    "projectName": "EvoalBaseLanguage",
+    "languages": [{
+        "id": "evoal-base-language",
+        "grammar": "src/language/evoal-base-language.langium",
+        "fileExtensions": [".base"],
+        "textMate": {
+            "out": "syntaxes/evoal-base-language.tmLanguage.json"
+        },
+        "monarch": {
+            "out": "src/syntaxes/evoal-base-language.monarch.ts"
+        }
+    },
+    {
+        "id": "evoal-definition-language",
+        "grammar": "src/language/evoal-definition-language.langium",
+        "fileExtensions": [".dl"],
+        "textMate": {
+            "out": "syntaxes/evoal-definition-language.tmLanguage.json"
+        },
+        "monarch": {
+            "out": "src/syntaxes/evoal-definition-language.monarch.ts"
+        }
+    },
+    {
+        "id": "evoal-data-description-language",
+        "grammar": "src/language/evoal-data-description-language.langium",
+        "fileExtensions": [".ddl"],
+        "textMate": {
+            "out": "syntaxes/evoal-data-description-language.tmLanguage.json"
+        },
+        "monarch": {
+            "out": "src/syntaxes/evoal-data-description-language.monarch.ts"
+        }
+    },
+    {
+        "id": "evoal-optimisation-language",
+        "grammar": "src/language/evoal-optimisation-language.langium",
+        "fileExtensions": [".ol"],
+        "textMate": {
+            "out": "syntaxes/evoal-optimisation-language.tmLanguage.json"
+        },
+        "monarch": {
+            "out": "src/syntaxes/evoal-optimisation-language.monarch.ts"
+        }
+    },
+    {
+        "id": "evoal-generator-language",
+        "grammar": "src/language/evoal-generator-language.langium",
+        "fileExtensions": [".generator"],
+        "textMate": {
+            "out": "syntaxes/evoal-generator-language.tmLanguage.json"
+        },
+        "monarch": {
+            "out": "src/syntaxes/evoal-generator-language.monarch.ts"
+        }
+    },
+    {
+        "id": "evoal-machine-learning-language",
+        "grammar": "src/language/evoal-machine-learning-language.langium",
+        "fileExtensions": [".mll"],
+        "textMate": {
+            "out": "syntaxes/evoal-machine-learning-language.tmLanguage.json"
+        },
+        "monarch": {
+            "out": "src/syntaxes/evoal-machine-learning-language.monarch.ts"
+        }
+    }
+
+],
+    "out": "src/language/generated"
+}

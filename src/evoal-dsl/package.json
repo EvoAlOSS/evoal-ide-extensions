@@ -1,0 +1,146 @@
+{
+    "name": "evoal-dsl",
+    "description": "Please enter a brief description here",
+    "version": "0.0.1",
+    "files": [
+        "bin",
+        "out",
+        "src"
+    ],
+    "type": "module",
+    "scripts": {
+        "build": "tsc -b tsconfig.src.json && node esbuild.mjs",
+        "watch": "concurrently -n tsc,esbuild -c blue,yellow \"tsc -b tsconfig.src.json --watch\" \"node esbuild.mjs --watch\"",
+        "lint": "eslint src --ext ts",
+        "langium:generate": "langium generate",
+        "langium:generate:production": "langium generate --mode=production",
+        "langium:watch": "langium generate --watch",
+        "vscode:prepublish": "npm run build && npm run lint",
+        "build:web": "npm run build",
+        "bundle": "vite build",
+        "bundle:serve": "http-server ./dist --port 5175",
+        "dev": "vite",
+        "dev:debug": "vite --debug --force",
+        "serve": "npm run dev",
+        "test": "vitest run"
+    },
+    "dependencies": {
+        "langium": "~3.4.0",
+        "vscode-languageclient": "~9.0.1",
+        "vscode-languageserver": "~9.0.1",
+        "chalk": "~5.3.0",
+        "commander": "~11.0.0",
+        "@codingame/monaco-vscode-editor-service-override": "~3.2.3",
+        "@codingame/monaco-vscode-keybindings-service-override": "~3.2.3",
+        "monaco-editor": "npm:@codingame/monaco-vscode-editor-api@~3.2.3",
+        "monaco-editor-wrapper": "~4.0.2",
+        "monaco-languageclient": "~8.1.1",
+        "vscode": "npm:@codingame/monaco-vscode-api@~3.2.3"
+    },
+    "devDependencies": {
+        "@types/node": "^18.0.0",
+        "@typescript-eslint/parser": "~7.3.1",
+        "@typescript-eslint/eslint-plugin": "~7.3.1",
+        "eslint": "~8.57.0",
+        "langium-cli": "~3.4.0",
+        "typescript": "~5.1.6",
+        "@types/vscode": "~1.67.0",
+        "concurrently": "~8.2.1",
+        "esbuild": "~0.20.2",
+        "@codingame/esbuild-import-meta-url-plugin": "~1.0.2",
+        "vite": "~5.2.7",
+        "http-server": "~14.1.1",
+        "vitest": "~1.4.0"
+    },
+    "volta": {
+        "node": "18.19.1",
+        "npm": "10.2.4"
+    },
+    "displayName": "evoal-dsl",
+    "engines": {
+        "vscode": "^1.67.0",
+        "node": ">=18.0.0"
+    },
+    "categories": [
+        "Programming Languages"
+    ],
+    "contributes": {
+    "languages": [
+        {
+        "id": "evoal-base-language",
+        "aliases": ["evoal-base-language", "evoal-base-language"],
+        "extensions": [".base"],
+        "configuration": "./language-configuration.json"
+        },
+        {
+        "id": "evoal-definition-language",
+        "aliases": ["evoal-definition-language", "evoal-definition-language"],
+        "extensions": [".dl"],
+        "configuration": "./language-configuration.json"
+        },
+        {
+        "id": "evoal-data-description-language",
+        "aliases": ["evoal-data-description-language", "evoal-data-description-language"],
+        "extensions": [".ddl"],
+        "configuration": "./language-configuration.json"
+        },
+        {
+        "id": "evoal-optimisation-language",
+        "aliases": ["evoal-optimisation-language", "evoal-optimisation-language"],
+        "extensions": [".ol"],
+        "configuration": "./language-configuration.json"
+        },
+        {
+        "id": "evoal-generator-language",
+        "aliases": ["evoal-generator-language", "evoal-generator-language"],
+        "extensions": [".generator"],
+        "configuration": "./language-configuration.json"
+        },
+        {
+        "id": "evoal-machine-learning-language",
+        "aliases": ["evoal-machine-learning-language", "evoal-machine-learning-language"],
+        "extensions": [".mll"],
+        "configuration": "./language-configuration.json"
+        }
+    ],
+    "grammars": [
+        {
+        "language": "evoal-base-language",
+        "scopeName": "source.evoal-base-language",
+        "path": "syntaxes/evoal-base-language.tmLanguage.json"
+        },
+        {
+        "language": "evoal-definition-language",
+        "scopeName": "source.evoal-definition-language",
+        "path": "syntaxes/evoal-definition-language.tmLanguage.json"
+        },
+        {
+        "language": "evoal-data-description-language",
+        "scopeName": "source.evoal-data-description-language",
+        "path": "syntaxes/evoal-data-description-language.tmLanguage.json"
+        },
+        {
+        "language": "evoal-optimisation-language",
+        "scopeName": "source.evoal-optimisation-language",
+        "path": "syntaxes/evoal-optimisation-language.tmLanguage.json"
+        },
+        {
+        "language": "evoal-generator-language",
+        "scopeName": "source.evoal-generator-language",
+        "path": "syntaxes/evoal-generator-language.tmLanguage.json"
+        },
+        {
+        "language": "evoal-machine-learning-language",
+        "scopeName": "source.evoal-machine-learning-language",
+        "path": "syntaxes/evoal-machine-learning-language.tmLanguage.json"
+        }
+    ]
+    },
+    "activationEvents": [
+        "onLanguage:evoal-data-description-language",
+        "onLanguage:evoal-optimisation-language",
+        "onLanguage:evoal-generator-language",
+        "onLanguage:evoal-machine-learning-language"
+    ],
+    "main": "./out/extension/main.cjs"
+}
