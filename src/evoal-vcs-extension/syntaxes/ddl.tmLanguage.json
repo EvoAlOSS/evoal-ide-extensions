@@ -1,0 +1,61 @@
+{
+  "name": "evoal-data-description-language",
+  "scopeName": "source.ddl",
+  "fileTypes": [
+    ".ddl"
+  ],
+  "patterns": [
+    {
+      "include": "#comments"
+    },
+    {
+      "name": "keyword.control.evoal-data-description-language",
+      "match": "\\b(AND|E|G|M|OR|P|T|XOR|Y|Z|a|boolean|c|cardinal|constraints|d|da|data|description|f|false|from|h|import|instance|integer|k|m|module|n|nominal|of|ordinal|p|quotient|real|string|true|type|types|with|y|z)\\b"
+    },
+    {
+      "name": "string.quoted.double.evoal-data-description-language",
+      "begin": "\"",
+      "end": "'",
+      "patterns": [
+        {
+          "include": "#string-character-escape"
+        }
+      ]
+    }
+  ],
+  "repository": {
+    "comments": {
+      "patterns": [
+        {
+          "name": "comment.block.evoal-data-description-language",
+          "begin": "/\\*",
+          "beginCaptures": {
+            "0": {
+              "name": "punctuation.definition.comment.evoal-data-description-language"
+            }
+          },
+          "end": "\\*/",
+          "endCaptures": {
+            "0": {
+              "name": "punctuation.definition.comment.evoal-data-description-language"
+            }
+          }
+        },
+        {
+          "begin": "//\n\r",
+          "beginCaptures": {
+            "1": {
+              "name": "punctuation.whitespace.comment.leading.evoal-data-description-language"
+            }
+          },
+          "end": "(?=$)",
+          "name": "comment.line.evoal-data-description-language"
+        }
+      ]
+    },
+    "string-character-escape": {
+      "name": "constant.character.escape.evoal-data-description-language",
+      "match": "\\\\(x[0-9A-Fa-f]{2}|u[0-9A-Fa-f]{4}|u\\{[0-9A-Fa-f]+\\}|[0-2][0-7]{0,2}|3[0-6][0-7]?|37[0-7]?|[4-7][0-7]?|.|$)"
+    }
+  }
+}
