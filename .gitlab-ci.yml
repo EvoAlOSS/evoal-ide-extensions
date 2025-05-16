@@ -1,19 +1,28 @@
+# use docker image with node.js:20 https://hub.docker.com/_/node
 image: node:20
 
+# cache all .npm dependencies
+cache:
+  key: npm
+  policy: pull-push
+  paths:
+    - .npm/
+
 stages:
+  - build
   - test
   - deploy
-  
+
 before_script:
   - node -v
 
 package-vsix:
   stage: deploy
   script:
-    - cd ./src/evoal-vcs-extension/
-    - npm install -g @vscode/vsce
-    - npm ci
+    - cd src/evoal-vcs-extension/
+    - npm install --cache "${CI_PROJECT_DIR}/.npm" --prefer-offline -g @vscode/vsce
+    - npm ci --cache "${CI_PROJECT_DIR}/.npm" --prefer-offline
     - vsce package
   artifacts:
     paths:
-      - "./src/evoal-vcs-extension/*.vsix"
+      - "src/evoal-vcs-extension/*.vsix"

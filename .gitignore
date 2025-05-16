@@ -1,5 +1,5 @@
+node_modules/
 src/evoal-vcs-extension/out
 src/evoal-vcs-extension/dist
-src/evoal-vcs-extension/node_modules
 src/evoal-vcs-extension/.vscode-test/
 src/evoal-vcs-extension/*.vsix
