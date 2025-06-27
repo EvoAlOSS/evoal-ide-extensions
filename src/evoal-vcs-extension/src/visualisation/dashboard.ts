@@ -53,8 +53,8 @@ export class Dashboard {
                     break;
                 case 'add-chart':
                     console.log("ADD MESSAGE RECEIVED:", message);
-                    if (message.chartType == "GENBOX" || message.chartType == "HEATMAPCOR" || message.chartType == "HEATMAPCOV" || this.validateDimensions([message.x, message.y], run)) {
-                        const chartConfig = new ChartConfig(message.chartType, message.x, message.y)
+                    if (message.chartType === "GENBOX" || message.chartType === "HEATMAPCOR" || message.chartType === "HEATMAPCOV" || this.validateDimensions([message.x, message.y], run)) {
+                        const chartConfig = new ChartConfig(message.chartType, message.x, message.y);
                         const chartBuilder = new ChartBuilder();
                         console.log("creating chart with id: ", this.currentId);
                         const chartTemplate:ChartTemplate = chartBuilder.getTemplate(chartConfig, run, this.currentId);
@@ -69,9 +69,9 @@ export class Dashboard {
                         break;
                     }
                 case 'remove-chart':
-                    if (message.id != undefined) {
+                    if (message.id !== undefined) {
                         console.log("removing chart ", message.id);
-                        this.configuredCharts = this.configuredCharts.filter((config) => config.id != message.id);
+                        this.configuredCharts = this.configuredCharts.filter((config) => config.id !== message.id);
                         this.updateChartConfigurations();
                     }
                     break;
@@ -80,7 +80,7 @@ export class Dashboard {
     }
 
     public getChartConfigurations():void {
-        console.log("loading charts from settings")
+        console.log("loading charts from settings");
         const workspaceConfigurations = vscode.workspace.getConfiguration('evoal');
         this.configuredCharts = workspaceConfigurations.get('chartConfigs', []); 
         this.updateChartIds();
@@ -106,7 +106,7 @@ export class Dashboard {
     }
 
     public validateDimensions(dims:string[], run:Run|undefined):boolean {
-        if (run == undefined) return false;
+        if (run === undefined) {return false;}
         for (let dim of dims) {
             if (!this.validateDimension(dim, run.searchSpace) && !this.validateDimension(dim, run.objectiveSpace)) {
                 return false;
@@ -117,7 +117,7 @@ export class Dashboard {
 
     public validateDimension(dim:string, space:Space) {
         for (let el of space.dims) {
-            if (dim == el.name) return true;
+            if (dim === el.name) {return true;}
         }
         return false;
     }
@@ -129,13 +129,13 @@ export class Dashboard {
 
 		// If we already have a panel, show it.
 		if (Dashboard.currentPanel) {
-            console.log("REVEALING panel")
+            console.log("REVEALING panel");
 			Dashboard.currentPanel._panel.reveal(column);
 			return;
 		}
 
 		// Otherwise, create a new panel.
-        console.log("CREATING panel")
+        console.log("CREATING panel");
 		const panel = vscode.window.createWebviewPanel(
 			Dashboard.viewType,
 			'Optimisation Dashboard',
@@ -190,7 +190,7 @@ export class Dashboard {
     }
 
 	private _update(run:Run|undefined) {
-        console.log("updating panel...")
+        console.log("updating panel...");
 		const webview = this._panel.webview;
         this._updateDash(webview, run);
 	}
@@ -201,13 +201,13 @@ export class Dashboard {
 	}
 
     private makeTable(run:Run|undefined) {
-        if (run == undefined) return "";
+        if (run === undefined) {return "";}
         let searchSpaceCols:string = run.searchSpace.dims.flatMap((dim) => {
-            return `<th>${dim.name}</th>`
+            return `<th>${dim.name}</th>`;
         }).join('');
     
         let objectiveSpaceCols:string = run.objectiveSpace.dims.flatMap((dim) => {
-            return `<th>${dim.name}</th>`
+            return `<th>${dim.name}</th>`;
         }).join('');
     
         const tableRows:string = run.generations.flatMap((generation) => {
@@ -248,15 +248,15 @@ export class Dashboard {
                     <tbody>
                         ${tableRows}
                     </tbody>
-                </table>`
+                </table>`;
     }
 
     private dataDropDowns(run:Run | undefined):string {
-        if (run == undefined) return "";
+        if (run === undefined) {return "";}
         let allDimNames:string[] = run.searchSpace.dims.concat(run.objectiveSpace.dims).map(dim => dim.name);
         console.log(allDimNames);
         return allDimNames.map((name:string) => {
-            return `<option value=${name}>${name}</option>`
+            return `<option value=${name}>${name}</option>`;
         }).join('');
     }
 
@@ -275,7 +275,7 @@ export class Dashboard {
 
         const table = this.makeTable(run);
         const dataDropDown = this.dataDropDowns(run);
-        console.log("dropdowns: ", dataDropDown)
+        console.log("dropdowns: ", dataDropDown);
 
 		return `<!DOCTYPE html>
 			<html lang="en">

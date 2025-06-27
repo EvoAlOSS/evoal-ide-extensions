@@ -35,6 +35,7 @@
         "monaco-editor": "npm:@codingame/monaco-vscode-editor-api@~3.2.3",
         "monaco-editor-wrapper": "~4.0.2",
         "monaco-languageclient": "~8.1.1",
+        "simple-statistics": "^7.8.7",
         "vscode": "npm:@codingame/monaco-vscode-api@~3.2.3"
     },
     "devDependencies": {
@@ -50,7 +51,10 @@
         "@codingame/esbuild-import-meta-url-plugin": "~1.0.2",
         "vite": "~5.2.7",
         "http-server": "~14.1.1",
-        "vitest": "~1.4.0"
+        "vitest": "~1.4.0",
+        "@types/mocha": "^10.0.9",
+        "@vscode/test-cli": "^0.0.10",
+        "@vscode/test-electron": "^2.4.1"
     },
     "volta": {
         "node": "18.19.1",
@@ -103,6 +107,96 @@
         "configuration": "./language-configuration.json"
         }
     ],
+    "commands": [
+      {
+        "command": "evoal.runAlg",
+        "title": "Run"
+      },
+      {
+        "command": "evoal.runEval",
+        "title": "Run Evaluations"
+      },
+      {
+        "command": "evoal.runWithSurrogate",
+        "title": "Run With Surrogate"
+      },
+      {
+        "command": "evoal.setSurrogateFolder",
+        "title": "Set Surrogate Folder"
+      }
+    ],
+    "menus": {
+      "explorer/context": [
+        {
+          "command": "evoal.runAlg",
+          "when": "resourceLangId == optlang || resourceLangId == mllang || resourceLangId == genlang",
+          "group": "navigation"
+        },
+        {
+          "command": "evoal.runEval",
+          "when": "resourceLangId == optlang",
+          "group": "navigation"
+        },
+        {
+          "command": "evoal.runWithSurrogate",
+          "when": "resourceLangId == optlang",
+          "group": "navigation"
+        },
+        {
+          "command": "evoal.setSurrogateFolder",
+          "when": "resourceLangId == optlang",
+          "group": "navigation"
+        }
+      ]
+    },
+    "configuration": {
+      "type": "object",
+      "title": "EvoAl Settings",
+      "properties": {
+        "evoal.home": {
+          "type": "string",
+          "default": "",
+          "description": "Path to the EvoAl home."
+        },
+        "evoal.logging": {
+          "type": "string",
+          "enum": [
+            "ERROR",
+            "WARN",
+            "INFO",
+            "DEBUG"
+          ],
+          "default": "ERROR",
+          "description": "Set EvoAl's logging level"
+        },
+        "evoal.debug": {
+          "type": "boolean",
+          "default": false,
+          "description": "enable EVOAL_DEBUG"
+        },
+        "evoal.evaluations": {
+          "type": "integer",
+          "default": 10,
+          "description": "Number of iterations when running evaluation"
+        },
+        "evoal.chartConfigs": {
+          "type": "array",
+          "description": "List of chart configurations for the current workspace.",
+          "default": []
+        },
+        "evoal.chartColour": {
+          "type": "string",
+          "enum": [
+            "Greens",
+            "Electric",
+            "Blackbody",
+            "YlGnBu"
+          ],
+          "default": "YlGnBu",
+          "description": "Set colour theme for dashboard charts"
+        }
+      }
+    },
     "grammars": [
         {
         "language": "evoal-base-language",
