@@ -124,8 +124,6 @@ export class ScriptBuilder {
         return JSON.parse(fileContents);
     }
 
-    Activating extension 'undefined_publisher.evoal-dsl' failed: ENOENT: no such file or directory, open '/Users/laurenpaul/Documents/dfki/evoal-ide-extensions/src/evoal-dsl/out/evoal_args.json'.
-
     public showEvoAlHomeError() {
         if (!this.evoalHome || this.evoalHome == "") {
             vscode.window.showErrorMessage('Path to EvoAl Home is not set. Please configure the EvoAl Home path in your settings.');
