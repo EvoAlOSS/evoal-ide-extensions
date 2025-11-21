@@ -1,12 +1,7 @@
 {
     "name": "evoal-dsl",
-    "description": "Please enter a brief description here",
+    "description": "EvoAl DSL language extension",
     "version": "0.0.1",
-    "files": [
-        "bin",
-        "out",
-        "src"
-    ],
     "type": "module",
     "scripts": {
         "build": "tsc -b tsconfig.src.json && node esbuild.mjs",
@@ -25,36 +20,37 @@
         "test": "vitest run"
     },
     "dependencies": {
-        "langium": "~3.4.0",
-        "vscode-languageclient": "~9.0.1",
-        "vscode-languageserver": "~9.0.1",
-        "chalk": "~5.3.0",
-        "commander": "~11.0.0",
         "@codingame/monaco-vscode-editor-service-override": "~3.2.3",
         "@codingame/monaco-vscode-keybindings-service-override": "~3.2.3",
+        "@vscode/vsce": "^3.7.0",
+        "chalk": "~5.3.0",
+        "commander": "~11.0.0",
+        "langium": "~3.4.0",
         "monaco-editor": "npm:@codingame/monaco-vscode-editor-api@~3.2.3",
         "monaco-editor-wrapper": "~4.0.2",
         "monaco-languageclient": "~8.1.1",
+        "monaco-vscode-api": "npm:@codingame/monaco-vscode-api@~3.2.3",
         "simple-statistics": "^7.8.7",
-        "vscode": "npm:@codingame/monaco-vscode-api@~3.2.3"
+        "vscode-languageclient": "~9.0.1",
+        "vscode-languageserver": "~9.0.1"
     },
     "devDependencies": {
-        "@types/node": "^18.0.0",
-        "@typescript-eslint/parser": "~7.3.1",
+        "@codingame/esbuild-import-meta-url-plugin": "~1.0.2",
+        "@types/mocha": "^10.0.9",
+        "@types/node": "^24.10.1",
+        "@types/vscode": "~1.67.0",
         "@typescript-eslint/eslint-plugin": "~7.3.1",
+        "@typescript-eslint/parser": "~7.3.1",
+        "@vscode/test-cli": "^0.0.10",
+        "@vscode/test-electron": "^2.4.1",
+        "concurrently": "~8.2.1",
+        "esbuild": "^0.27.0",
         "eslint": "~8.57.0",
+        "http-server": "~14.1.1",
         "langium-cli": "~3.4.0",
         "typescript": "~5.1.6",
-        "@types/vscode": "~1.67.0",
-        "concurrently": "~8.2.1",
-        "esbuild": "~0.20.2",
-        "@codingame/esbuild-import-meta-url-plugin": "~1.0.2",
-        "vite": "~5.2.7",
-        "http-server": "~14.1.1",
-        "vitest": "~1.4.0",
-        "@types/mocha": "^10.0.9",
-        "@vscode/test-cli": "^0.0.10",
-        "@vscode/test-electron": "^2.4.1"
+        "vite": "^7.2.4",
+        "vitest": "^4.0.12"
     },
     "volta": {
         "node": "18.19.1",
@@ -69,166 +65,196 @@
         "Programming Languages"
     ],
     "contributes": {
-    "languages": [
-        {
-        "id": "evoal-base-language",
-        "aliases": ["evoal-base-language", "evoal-base-language"],
-        "extensions": [".base"],
-        "configuration": "./language-configuration.json"
+        "languages": [
+            {
+                "id": "evoal-base-language",
+                "aliases": [
+                    "evoal-base-language",
+                    "evoal-base-language"
+                ],
+                "extensions": [
+                    ".base"
+                ],
+                "configuration": "./language-configuration.json"
+            },
+            {
+                "id": "evoal-definition-language",
+                "aliases": [
+                    "evoal-definition-language",
+                    "evoal-definition-language"
+                ],
+                "extensions": [
+                    ".dl"
+                ],
+                "configuration": "./language-configuration.json"
+            },
+            {
+                "id": "evoal-data-description-language",
+                "aliases": [
+                    "evoal-data-description-language",
+                    "evoal-data-description-language"
+                ],
+                "extensions": [
+                    ".ddl"
+                ],
+                "configuration": "./language-configuration.json"
+            },
+            {
+                "id": "evoal-optimisation-language",
+                "aliases": [
+                    "evoal-optimisation-language",
+                    "evoal-optimisation-language"
+                ],
+                "extensions": [
+                    ".ol"
+                ],
+                "configuration": "./language-configuration.json"
+            },
+            {
+                "id": "evoal-generator-language",
+                "aliases": [
+                    "evoal-generator-language",
+                    "evoal-generator-language"
+                ],
+                "extensions": [
+                    ".generator"
+                ],
+                "configuration": "./language-configuration.json"
+            },
+            {
+                "id": "evoal-machine-learning-language",
+                "aliases": [
+                    "evoal-machine-learning-language",
+                    "evoal-machine-learning-language"
+                ],
+                "extensions": [
+                    ".mll"
+                ],
+                "configuration": "./language-configuration.json"
+            }
+        ],
+        "commands": [
+            {
+                "command": "evoal.runAlg",
+                "title": "Run"
+            },
+            {
+                "command": "evoal.runEval",
+                "title": "Run Evaluations"
+            },
+            {
+                "command": "evoal.runWithSurrogate",
+                "title": "Run With Surrogate"
+            },
+            {
+                "command": "evoal.setSurrogateFolder",
+                "title": "Set Surrogate Folder"
+            }
+        ],
+        "menus": {
+            "explorer/context": [
+                {
+                    "command": "evoal.runAlg",
+                    "when": "resourceLangId == optlang || resourceLangId == mllang || resourceLangId == genlang",
+                    "group": "navigation"
+                },
+                {
+                    "command": "evoal.runEval",
+                    "when": "resourceLangId == optlang",
+                    "group": "navigation"
+                },
+                {
+                    "command": "evoal.runWithSurrogate",
+                    "when": "resourceLangId == optlang",
+                    "group": "navigation"
+                },
+                {
+                    "command": "evoal.setSurrogateFolder",
+                    "when": "resourceLangId == optlang",
+                    "group": "navigation"
+                }
+            ]
         },
-        {
-        "id": "evoal-definition-language",
-        "aliases": ["evoal-definition-language", "evoal-definition-language"],
-        "extensions": [".dl"],
-        "configuration": "./language-configuration.json"
+        "configuration": {
+            "type": "object",
+            "title": "EvoAl Settings",
+            "properties": {
+                "evoal.home": {
+                    "type": "string",
+                    "default": "",
+                    "description": "Path to the EvoAl home."
+                },
+                "evoal.logging": {
+                    "type": "string",
+                    "enum": [
+                        "ERROR",
+                        "WARN",
+                        "INFO",
+                        "DEBUG"
+                    ],
+                    "default": "ERROR",
+                    "description": "Set EvoAl's logging level"
+                },
+                "evoal.debug": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "enable EVOAL_DEBUG"
+                },
+                "evoal.evaluations": {
+                    "type": "integer",
+                    "default": 10,
+                    "description": "Number of iterations when running evaluation"
+                },
+                "evoal.chartConfigs": {
+                    "type": "array",
+                    "description": "List of chart configurations for the current workspace.",
+                    "default": []
+                },
+                "evoal.chartColour": {
+                    "type": "string",
+                    "enum": [
+                        "Greens",
+                        "Electric",
+                        "Blackbody",
+                        "YlGnBu"
+                    ],
+                    "default": "YlGnBu",
+                    "description": "Set colour theme for dashboard charts"
+                }
+            }
         },
-        {
-        "id": "evoal-data-description-language",
-        "aliases": ["evoal-data-description-language", "evoal-data-description-language"],
-        "extensions": [".ddl"],
-        "configuration": "./language-configuration.json"
-        },
-        {
-        "id": "evoal-optimisation-language",
-        "aliases": ["evoal-optimisation-language", "evoal-optimisation-language"],
-        "extensions": [".ol"],
-        "configuration": "./language-configuration.json"
-        },
-        {
-        "id": "evoal-generator-language",
-        "aliases": ["evoal-generator-language", "evoal-generator-language"],
-        "extensions": [".generator"],
-        "configuration": "./language-configuration.json"
-        },
-        {
-        "id": "evoal-machine-learning-language",
-        "aliases": ["evoal-machine-learning-language", "evoal-machine-learning-language"],
-        "extensions": [".mll"],
-        "configuration": "./language-configuration.json"
-        }
-    ],
-    "commands": [
-      {
-        "command": "evoal.runAlg",
-        "title": "Run"
-      },
-      {
-        "command": "evoal.runEval",
-        "title": "Run Evaluations"
-      },
-      {
-        "command": "evoal.runWithSurrogate",
-        "title": "Run With Surrogate"
-      },
-      {
-        "command": "evoal.setSurrogateFolder",
-        "title": "Set Surrogate Folder"
-      }
-    ],
-    "menus": {
-      "explorer/context": [
-        {
-          "command": "evoal.runAlg",
-          "when": "resourceLangId == optlang || resourceLangId == mllang || resourceLangId == genlang",
-          "group": "navigation"
-        },
-        {
-          "command": "evoal.runEval",
-          "when": "resourceLangId == optlang",
-          "group": "navigation"
-        },
-        {
-          "command": "evoal.runWithSurrogate",
-          "when": "resourceLangId == optlang",
-          "group": "navigation"
-        },
-        {
-          "command": "evoal.setSurrogateFolder",
-          "when": "resourceLangId == optlang",
-          "group": "navigation"
-        }
-      ]
-    },
-    "configuration": {
-      "type": "object",
-      "title": "EvoAl Settings",
-      "properties": {
-        "evoal.home": {
-          "type": "string",
-          "default": "",
-          "description": "Path to the EvoAl home."
-        },
-        "evoal.logging": {
-          "type": "string",
-          "enum": [
-            "ERROR",
-            "WARN",
-            "INFO",
-            "DEBUG"
-          ],
-          "default": "ERROR",
-          "description": "Set EvoAl's logging level"
-        },
-        "evoal.debug": {
-          "type": "boolean",
-          "default": false,
-          "description": "enable EVOAL_DEBUG"
-        },
-        "evoal.evaluations": {
-          "type": "integer",
-          "default": 10,
-          "description": "Number of iterations when running evaluation"
-        },
-        "evoal.chartConfigs": {
-          "type": "array",
-          "description": "List of chart configurations for the current workspace.",
-          "default": []
-        },
-        "evoal.chartColour": {
-          "type": "string",
-          "enum": [
-            "Greens",
-            "Electric",
-            "Blackbody",
-            "YlGnBu"
-          ],
-          "default": "YlGnBu",
-          "description": "Set colour theme for dashboard charts"
-        }
-      }
-    },
-    "grammars": [
-        {
-        "language": "evoal-base-language",
-        "scopeName": "source.evoal-base-language",
-        "path": "syntaxes/evoal-base-language.tmLanguage.json"
-        },
-        {
-        "language": "evoal-definition-language",
-        "scopeName": "source.evoal-definition-language",
-        "path": "syntaxes/evoal-definition-language.tmLanguage.json"
-        },
-        {
-        "language": "evoal-data-description-language",
-        "scopeName": "source.evoal-data-description-language",
-        "path": "syntaxes/evoal-data-description-language.tmLanguage.json"
-        },
-        {
-        "language": "evoal-optimisation-language",
-        "scopeName": "source.evoal-optimisation-language",
-        "path": "syntaxes/evoal-optimisation-language.tmLanguage.json"
-        },
-        {
-        "language": "evoal-generator-language",
-        "scopeName": "source.evoal-generator-language",
-        "path": "syntaxes/evoal-generator-language.tmLanguage.json"
-        },
-        {
-        "language": "evoal-machine-learning-language",
-        "scopeName": "source.evoal-machine-learning-language",
-        "path": "syntaxes/evoal-machine-learning-language.tmLanguage.json"
-        }
-    ]
+        "grammars": [
+            {
+                "language": "evoal-base-language",
+                "scopeName": "source.evoal-base-language",
+                "path": "syntaxes/evoal-base-language.tmLanguage.json"
+            },
+            {
+                "language": "evoal-definition-language",
+                "scopeName": "source.evoal-definition-language",
+                "path": "syntaxes/evoal-definition-language.tmLanguage.json"
+            },
+            {
+                "language": "evoal-data-description-language",
+                "scopeName": "source.evoal-data-description-language",
+                "path": "syntaxes/evoal-data-description-language.tmLanguage.json"
+            },
+            {
+                "language": "evoal-optimisation-language",
+                "scopeName": "source.evoal-optimisation-language",
+                "path": "syntaxes/evoal-optimisation-language.tmLanguage.json"
+            },
+            {
+                "language": "evoal-generator-language",
+                "scopeName": "source.evoal-generator-language",
+                "path": "syntaxes/evoal-generator-language.tmLanguage.json"
+            },
+            {
+                "language": "evoal-machine-learning-language",
+                "scopeName": "source.evoal-machine-learning-language",
+                "path": "syntaxes/evoal-machine-learning-language.tmLanguage.json"
+            }
+        ]
     },
     "activationEvents": [
         "onLanguage:evoal-data-description-language",
@@ -236,5 +262,9 @@
         "onLanguage:evoal-generator-language",
         "onLanguage:evoal-machine-learning-language"
     ],
-    "main": "./out/extension/main.cjs"
+    "repository": {
+      "type": "git",
+      "url": "https://gitlab.informatik.uni-bremen.de/evoal/source/evoal-ide-extensions.git"
+     },
+    "main": "./dist/extension/main.cjs"
 }

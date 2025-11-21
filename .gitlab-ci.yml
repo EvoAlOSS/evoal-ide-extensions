@@ -1,5 +1,5 @@
-# use docker image with node.js:20 https://hub.docker.com/_/node
-image: node:20
+# use docker image with node.js:22 https://hub.docker.com/_/node
+image: node:22
 
 # cache all .npm dependencies
 cache:
