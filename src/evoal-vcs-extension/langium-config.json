@@ -1,8 +1,8 @@
 {
-    "projectName": "EvoalBaseLanguage",
+    "projectName": "EvoalDSLs",
     "languages": [{
         "id": "evoal-base-language",
-        "grammar": "src/language/evoal-base-language.langium",
+        "grammar": "src/language/grammars/base/langium/evoal-base-language.langium",
         "fileExtensions": [".base"],
         "textMate": {
             "out": "syntaxes/evoal-base-language.tmLanguage.json"
@@ -13,7 +13,7 @@
     },
     {
         "id": "evoal-definition-language",
-        "grammar": "src/language/evoal-definition-language.langium",
+        "grammar": "src/language/grammars/definition/langium/evoal-definition-language.langium",
         "fileExtensions": [".dl"],
         "textMate": {
             "out": "syntaxes/evoal-definition-language.tmLanguage.json"
@@ -24,7 +24,7 @@
     },
     {
         "id": "evoal-data-description-language",
-        "grammar": "src/language/evoal-data-description-language.langium",
+        "grammar": "src/language/grammars/data-description/langium/evoal-data-description-language.langium",
         "fileExtensions": [".ddl"],
         "textMate": {
             "out": "syntaxes/evoal-data-description-language.tmLanguage.json"
@@ -35,7 +35,7 @@
     },
     {
         "id": "evoal-optimisation-language",
-        "grammar": "src/language/evoal-optimisation-language.langium",
+        "grammar": "src/language/grammars/optimisation/langium/evoal-optimisation-language.langium",
         "fileExtensions": [".ol"],
         "textMate": {
             "out": "syntaxes/evoal-optimisation-language.tmLanguage.json"
@@ -46,7 +46,7 @@
     },
     {
         "id": "evoal-generator-language",
-        "grammar": "src/language/evoal-generator-language.langium",
+        "grammar": "src/language/grammars/generator/langium/evoal-generator-language.langium",
         "fileExtensions": [".generator"],
         "textMate": {
             "out": "syntaxes/evoal-generator-language.tmLanguage.json"
@@ -57,13 +57,24 @@
     },
     {
         "id": "evoal-machine-learning-language",
-        "grammar": "src/language/evoal-machine-learning-language.langium",
+        "grammar": "src/language/grammars/machine-learning/langium/evoal-machine-learning-language.langium",
         "fileExtensions": [".mll"],
         "textMate": {
             "out": "syntaxes/evoal-machine-learning-language.tmLanguage.json"
         },
         "monarch": {
             "out": "src/syntaxes/evoal-machine-learning-language.monarch.ts"
+        }
+    },
+    {
+        "id": "evoal-instance-language",
+        "grammar": "src/language/grammars/instance/langium/evoal-instance-language.langium",
+        "fileExtensions": [".instance"],
+        "textMate": {
+            "out": "syntaxes/evoal-instance-language.tmLanguage.json"
+        },
+        "monarch": {
+            "out": "src/syntaxes/evoal-instance-language.monarch.ts"
         }
     }
 

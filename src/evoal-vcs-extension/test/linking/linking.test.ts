@@ -2,7 +2,7 @@ import { afterEach, beforeAll, describe, expect, test } from "vitest";
 import { EmptyFileSystem, type LangiumDocument } from "langium";
 import { expandToString as s } from "langium/generate";
 import { clearDocuments, parseHelper } from "langium/test";
-import { createEvoalBaseLanguageServices } from "../../src/language/evoal-base-language-module.js";
+import { createEvoalBaseLanguageServices } from "../../src/language/evoal-dsls-module.js";
 import { Model, isModel } from "../../src/language/generated/ast.js";
 
 let services: ReturnType<typeof createEvoalBaseLanguageServices>;

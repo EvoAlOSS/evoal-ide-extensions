@@ -1,24 +1,25 @@
 import { DeepPartial, type Module, inject } from 'langium';
 import { createDefaultModule, createDefaultSharedModule, type DefaultSharedModuleContext, type LangiumServices, type LangiumSharedServices, type PartialLangiumServices } from 'langium/lsp';
-import { EvoalBaseLanguageGeneratedModule, 
-    EvoalBaseLanguageGeneratedSharedModule,
+import { EvoalDSLsGeneratedSharedModule, 
+    BaseLanguageGeneratedModule,
     DataDescriptionLanguageGeneratedModule,
     OptimisationLanguageGeneratedModule,
     DefinitionLanguageGeneratedModule,
     MachineLearningLanguageGeneratedModule,
-    GeneratorDSLGeneratedModule } from './generated/module.js';
-import { EvoalBaseLanguageValidator, registerValidationChecks } from './evoal-base-language-validator.js';
+    GeneratorLanguageGeneratedModule,
+InstanceLanguageGeneratedModule } from './generated/module.js';
+import { EvoalDSLsValidator, registerValidationChecks } from './evoal-dsls-validator.js';
 import { EvoalValueConverter } from './EvoalValueConverter.js';
+import { EvoalWorkspaceManager } from './EvoalWorkspaceManager.js';
 import { EvoalScopeComputation } from './EvoalScopeComputation.js';
 import { EvoalScopeProvider } from './EvoalScopeProvider.js';
-import { EvoalWorkspaceManager } from './EvoalWorkspaceManager.js';
 
 /**
  * Declaration of custom services - add your own service classes here.
  */
-export type EvoalBaseLanguageAddedServices = {
+export type EvoalDSLsAddedServices = {
     validation: {
-        EvoalBaseLanguageValidator: EvoalBaseLanguageValidator
+        EvoalDSLsValidator: EvoalDSLsValidator
     }
 
 }
@@ -27,16 +28,16 @@ export type EvoalBaseLanguageAddedServices = {
  * Union of Langium default services and your custom services - use this as constructor parameter
  * of custom service classes.
  */
-export type EvoalBaseLanguageServices = LangiumServices & EvoalBaseLanguageAddedServices
+export type EvoalDSLsServices = LangiumServices & EvoalDSLsAddedServices
 
 /**
  * Dependency injection module that overrides Langium default services and contributes the
  * declared custom services. The Langium defaults can be partially specified to override only
  * selected services, while the custom services must be fully specified.
  */
-export const EvoalBaseLanguageModule: Module<EvoalBaseLanguageServices, PartialLangiumServices & EvoalBaseLanguageAddedServices> = {
+export const EvoalDSLsModule: Module<EvoalDSLsServices, PartialLangiumServices & EvoalDSLsAddedServices> = {
     validation: {
-        EvoalBaseLanguageValidator: () => new EvoalBaseLanguageValidator()
+        EvoalDSLsValidator: () => new EvoalDSLsValidator()
     },
     parser: {
         ValueConverter: () => new EvoalValueConverter()
@@ -69,55 +70,61 @@ export const EvoalSharedModule: Module<EvoalSharedServices, DeepPartial<EvoalSha
  * @param context Optional module context with the LSP connection
  * @returns An object wrapping the shared services and the language-specific services
  */
-export function createEvoalBaseLanguageServices(context: DefaultSharedModuleContext): {
+export function createEvoalDSLsServices(context: DefaultSharedModuleContext): {
     shared: LangiumSharedServices,
-    services: EvoalBaseLanguageServices,
-    EvoalBaseLanguage: EvoalBaseLanguageServices,
-    Optimisation: EvoalBaseLanguageServices,
-    MachineLearning: EvoalBaseLanguageServices,
-    DataDescription: EvoalBaseLanguageServices,
-    Definition: EvoalBaseLanguageServices,
-    Generator: EvoalBaseLanguageServices
+    services: EvoalDSLsServices,
+    EvoalBaseLanguage: EvoalDSLsServices,
+    Optimisation: EvoalDSLsServices,
+    MachineLearning: EvoalDSLsServices,
+    DataDescription: EvoalDSLsServices,
+    Definition: EvoalDSLsServices,
+    Generator: EvoalDSLsServices,
+    Instance: EvoalDSLsServices
 } {
     const shared = inject(
         createDefaultSharedModule(context),
-        EvoalBaseLanguageGeneratedSharedModule,
+        EvoalDSLsGeneratedSharedModule,
         EvoalSharedModule
     );
     const services = inject(
         createDefaultModule({ shared }),
-        EvoalBaseLanguageGeneratedModule,
-        EvoalBaseLanguageModule
+        BaseLanguageGeneratedModule,
+        EvoalDSLsModule
     );
     const EvoalBaseLanguage = inject(
         createDefaultModule({ shared }),
-        EvoalBaseLanguageGeneratedModule,
-        EvoalBaseLanguageModule
+        BaseLanguageGeneratedModule,
+        EvoalDSLsModule
     );
     const Optimisation = inject(
         createDefaultModule({ shared }),
         OptimisationLanguageGeneratedModule,
-        EvoalBaseLanguageModule
+        EvoalDSLsModule
     );
     const MachineLearning = inject(
         createDefaultModule({ shared }),
         MachineLearningLanguageGeneratedModule,
-        EvoalBaseLanguageModule
+        EvoalDSLsModule
     );
     const DataDescription = inject(
         createDefaultModule({ shared }),
         DataDescriptionLanguageGeneratedModule,
-        EvoalBaseLanguageModule
+        EvoalDSLsModule
     );
     const Definition = inject(
         createDefaultModule({ shared }),
         DefinitionLanguageGeneratedModule,
-        EvoalBaseLanguageModule
+        EvoalDSLsModule
     );
     const Generator = inject(
         createDefaultModule({ shared }),
-        GeneratorDSLGeneratedModule,
-        EvoalBaseLanguageModule
+        GeneratorLanguageGeneratedModule,
+        EvoalDSLsModule
+    );
+    const Instance = inject(
+        createDefaultModule({ shared }),
+        InstanceLanguageGeneratedModule,
+        EvoalDSLsModule
     );
     shared.ServiceRegistry.register(services);
     shared.ServiceRegistry.register(EvoalBaseLanguage);
@@ -126,16 +133,18 @@ export function createEvoalBaseLanguageServices(context: DefaultSharedModuleCont
     shared.ServiceRegistry.register(DataDescription);
     shared.ServiceRegistry.register(Definition);
     shared.ServiceRegistry.register(Generator);
+    shared.ServiceRegistry.register(Instance);
     registerValidationChecks(EvoalBaseLanguage);
     registerValidationChecks(Optimisation);
     registerValidationChecks(MachineLearning);
     registerValidationChecks(DataDescription);
     registerValidationChecks(Definition);
     registerValidationChecks(Generator);
+    registerValidationChecks(Instance);
     if (!context.connection) {
         // We don't run inside a language server
         // Therefore, initialize the configuration provider instantly
         shared.workspace.ConfigurationProvider.initialized({});
     }
-    return { shared, services, EvoalBaseLanguage, Optimisation, MachineLearning, DataDescription, Definition, Generator };
+    return { shared, services, EvoalBaseLanguage, Optimisation, MachineLearning, DataDescription, Definition, Generator, Instance };
 }

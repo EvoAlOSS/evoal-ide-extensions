@@ -1,13 +1,16 @@
 import {DefaultWorkspaceManager, LangiumDocument, LangiumSharedCoreServices, URI, WorkspaceFolder} from 'langium';
 import path from 'path';
+import * as vscode from 'vscode';
 
 export class EvoalWorkspaceManager extends DefaultWorkspaceManager {
 
-    //TODO fix hardcoded path
-    static definitions_path:string = "/Users/laurenpaul/Documents/dfki/evoal-core/evoal/definitions";
+    //path to home + definitions
+    definitions_path:string = "";
 
     constructor(services: LangiumSharedCoreServices) {
         super(services);
+        const config:vscode.WorkspaceConfiguration = vscode.workspace.getConfiguration('evoal');
+        this.definitions_path = config.get<string>('home') + "/definitions";
     }
 
     /**
@@ -21,7 +24,7 @@ export class EvoalWorkspaceManager extends DefaultWorkspaceManager {
         console.log("in workspace manager, adding definitions folder in load additional documents.");
         folders.push({
             name: 'definitions-folder',
-            uri: URI.file(path.resolve(EvoalWorkspaceManager.definitions_path)).toString()
+            uri: URI.file(path.resolve(this.definitions_path)).toString()
         });
     }
 }
