@@ -228,6 +228,10 @@ interface LiteralDefinitionReference extends ValueReference {
 	definition?: @LiteralDefinition
 }
 
+interface EnumLiteralDefinitionReference extends ValueReference {
+	definition?: @EnumLiteralDefinition
+}
+
 interface ValueReference extends ConstantExpression {
 }
 

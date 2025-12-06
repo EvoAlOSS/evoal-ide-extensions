@@ -13,6 +13,7 @@ import { EvoalValueConverter } from './EvoalValueConverter.js';
 import { EvoalWorkspaceManager } from './EvoalWorkspaceManager.js';
 import { EvoalScopeComputation } from './EvoalScopeComputation.js';
 import { EvoalScopeProvider } from './EvoalScopeProvider.js';
+import { EvoalNameProvider } from './EvoalNameProvider.js';
 
 /**
  * Declaration of custom services - add your own service classes here.
@@ -44,7 +45,8 @@ export const EvoalDSLsModule: Module<EvoalDSLsServices, PartialLangiumServices &
     },
     references: {
         ScopeComputation: (services) => new EvoalScopeComputation(services),
-        ScopeProvider: (services) => new EvoalScopeProvider(services) 
+        ScopeProvider: (services) => new EvoalScopeProvider(services),
+        NameProvider: () => new EvoalNameProvider()
     }
 };
 
@@ -141,10 +143,11 @@ export function createEvoalDSLsServices(context: DefaultSharedModuleContext): {
     registerValidationChecks(Definition);
     registerValidationChecks(Generator);
     registerValidationChecks(Instance);
+
     if (!context.connection) {
-        // We don't run inside a language server
-        // Therefore, initialize the configuration provider instantly
         shared.workspace.ConfigurationProvider.initialized({});
     }
+
     return { shared, services, EvoalBaseLanguage, Optimisation, MachineLearning, DataDescription, Definition, Generator, Instance };
 }
+

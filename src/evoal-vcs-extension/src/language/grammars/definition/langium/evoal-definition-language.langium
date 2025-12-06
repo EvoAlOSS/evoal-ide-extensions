@@ -15,10 +15,6 @@ interface DefinitionModule {
     constants:ConstantDefinition[]
 }
 
-EnumLiteralRule returns EnumLiteralDefinition:
-    name=StringOrId  
-;
-
 EnumTypeDefinitionRule returns EnumDefinition:
     (constraints+=ConstraintRule )* scale=ScaleType  'enum' name=StringOrId  '(' literals+=EnumLiteralRule  (',' literals+=EnumLiteralRule  )* ')' ('with' 'constraints' ':' (constraints+=StatementRule )* )? ';'  
 ;

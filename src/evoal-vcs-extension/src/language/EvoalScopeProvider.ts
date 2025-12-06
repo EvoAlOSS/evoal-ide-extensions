@@ -1,6 +1,8 @@
 import { AstNode, AstNodeDescription, AstUtils, DefaultScopeProvider, EMPTY_SCOPE, ReferenceInfo, Scope } from "langium";
 import { AttributeDefinition, ClassDefinition, DefinitionModule, Import, isAttribute, isClassDefinition, isConstantDefinition, 
     isDataDescription, isDataTypeDefinition, 
+    isEnumDefinition, 
+    isEnumLiteralDefinition, 
     isFunctionDefinition, isProblemInstance, 
     isTypeDefinition} from "./generated/ast.js";
 
@@ -83,12 +85,15 @@ export class EvoalScopeProvider extends DefaultScopeProvider {
                 isFunctionDefinition(node) ||
                 isDataDescription(node) || 
                 isProblemInstance(node) || 
-                isDataTypeDefinition(node)
+                isDataTypeDefinition(node) ||
+                isEnumDefinition(node) || 
+                isEnumLiteralDefinition(node)
             ) {
                 //console.log("in local scope provision")
                 if (node.name) {
-                    // Create an AstNodeDescription with unqualified name
-                    descriptions.push(this.descriptions.createDescription(node, node.name, document));
+                    // Create an AstNodeDescription with unqualified name, for enums use custom name provider
+                    const qualifiedName = this.nameProvider.getName(node) ?? node.name;
+                    descriptions.push(this.descriptions.createDescription(node, qualifiedName, document));
                 }
             }
         }

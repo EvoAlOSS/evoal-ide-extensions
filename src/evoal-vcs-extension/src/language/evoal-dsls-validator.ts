@@ -33,6 +33,7 @@ export class EvoalDSLsValidator {
     checkAttributeType(attr: Attribute, accept: ValidationAcceptor): void {
         const def = attr.definition?.ref;
         const value = attr.value;
+        console.log("SAY SOMETHING")
     
         if (!def || !value || !def.type) return;
     
@@ -82,7 +83,7 @@ export class EvoalDSLsValidator {
     }
 
     getExpressionType(expr: any): { type: string, expression: any } {
-
+        console.log("HELP ANYONE TEHRE!s")
         // Literal types
         if (isStringLiteral(expr)) return { type: 'StringType', expression: expr };
         if (isBooleanLiteral(expr)) return { type: 'BooleanType', expression: expr };
@@ -130,6 +131,7 @@ export class EvoalDSLsValidator {
     }
     
     checkInstanceAttributeDefinitions(instance: Instance, accept: ValidationAcceptor): void {
+        console.log("SAY SOMETHING")
         const classDef = instance.definition?.ref;
         if (!classDef) return;
     

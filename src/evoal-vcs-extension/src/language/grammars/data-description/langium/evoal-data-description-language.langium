@@ -39,10 +39,6 @@ BaseDataTypeTypeDefinitionRule returns DataTypeTypeDefinition:
     (constraints+=ConstraintRule )* scale=ScaleType  'type' name=StringOrId  ('with' 'constraints' ':' (constraints+=StatementRule )* )? ';'  
 ;
 
-EnumLiteralRule returns EnumLiteralDefinition:
-    name=StringOrId  
-;
-
 EnumTypeDefinitionRule returns EnumDefinition:
     (constraints+=ConstraintRule )* scale=ScaleType  'enum' name=StringOrId  '(' literals+=EnumLiteralRule  (',' literals+=EnumLiteralRule  )* ')' ('with' 'constraints' ':' (constraints+=StatementRule )* )? ';'  
 ;
@@ -65,12 +61,4 @@ StructuredDataDescriptionRule returns StructuredDataDescription:
 
 StatementRule returns Expression:
     ExpressionRule ';'  
-;
-
-DDLReferenceRule returns ConstantExpression:
-    ReferenceRule | SelfReferenceRule 
-;
-
-SelfReferenceRule returns SelfReference:
-    {SelfReference} 'value'  
 ;

@@ -13,8 +13,8 @@ let client: LanguageClient;
 
 // This function is called when the extension is activated.
 export function activate(context: vscode.ExtensionContext): void {
+	activateOtherExtension(context);
     client = startLanguageClient(context);
-    activateOtherExtension(context);
 }
 
 // This function is called when the extension is deactivated.
@@ -47,7 +47,8 @@ function startLanguageClient(context: vscode.ExtensionContext): LanguageClient {
             { scheme: 'file', language: 'evoal-data-description-language' },
             { scheme: 'file', language: 'evoal-optimisation-language' },
             { scheme: 'file', language: 'evoal-generator-language' },
-            { scheme: 'file', language: 'evoal-machine-learning-language' }
+            { scheme: 'file', language: 'evoal-machine-learning-language' },
+			{ scheme: 'file', language: 'evoal-instance-language' }
         ]
     };
 

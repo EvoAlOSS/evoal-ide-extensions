@@ -73,7 +73,7 @@ UnaryAddOrSubtractExpressionRule returns UnaryAddOrSubtractExpression:
 ;
 
 ReadExpressionRule returns ReadExpression:
-    ListRule | CallRule | LiteralRule | ParanthesesRule | ReferenceRule 
+    ListRule | CallRule | LiteralRule | ParanthesesRule | ReferenceRule
 ;
 
 ListRule returns List:
@@ -89,8 +89,20 @@ CallRule returns Call:
 ;
 
 ReferenceRule returns ConstantExpression:
-    LiteralDefinitionReferenceRule | TypeDefinitionReferenceRule 
+    EnumLiteralDefinitionReferenceRule | LiteralDefinitionReferenceRule | TypeDefinitionReferenceRule | SelfReferenceRule
 ;
+
+SelfReferenceRule returns SelfReference:
+    {SelfReference} 'value'  
+;
+
+EnumLiteralRule returns EnumLiteralDefinition:
+    name=StringOrId  
+;
+
+EnumLiteralDefinitionReferenceRule returns EnumLiteralDefinitionReference:
+    definition=[EnumLiteralDefinition:QualifiedName]
+    ;
 
 LiteralDefinitionReferenceRule returns LiteralDefinitionReference:
     definition=[LiteralDefinition:QualifiedName ] 
@@ -109,7 +121,7 @@ StructuredDataDescriptionReferenceRule returns TypeDefinitionReference:
 ;
 
 LiteralRule returns Literal:
-    NumberLiteralRule | StringLiteralRule | BooleanLiteralRule | InstanceLiteralRule 
+    NumberLiteralRule | StringLiteralRule | BooleanLiteralRule | InstanceLiteralRule
 ;
 
 InstanceLiteralRule returns Instance:
@@ -174,7 +186,7 @@ ConstraintRule returns Instance:
 ;
 
 AttributeDefinitionRule returns AttributeDefinition:
-    (constraints+=ConstraintRule )* name=StringOrId  ':' (optional?='optional' )? ^type=TypeRule  (':=' initialisation=ExpressionRule  )? ';'  
+    (constraints+=ConstraintRule )* name=StringOrId  ':' (optional?='optional')?  ^type=TypeRule  (':=' initialisation=ExpressionRule  )? ';'  
 ;
 
 TypeRule returns Type:

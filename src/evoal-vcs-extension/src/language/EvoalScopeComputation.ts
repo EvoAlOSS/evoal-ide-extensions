@@ -1,7 +1,7 @@
 import { AstNode, AstNodeDescription, DefaultScopeComputation, 
     LangiumDocument, AstUtils,
     LangiumCoreServices} from "langium";
-import { isConstantDefinition, isDataDescription, isDataDescriptionModule, isDataTypeDefinition, isDefinitionModule, isFunctionDefinition, isProblemInstance, isTypeDefinition } from './generated/ast.js';
+import { isConstantDefinition, isDataDescription, isDataDescriptionModule, isDataTypeDefinition, isDefinitionModule, isEnumDefinition, isFunctionDefinition, isProblemInstance, isTypeDefinition } from './generated/ast.js';
 
 export class EvoalScopeComputation extends DefaultScopeComputation {
 
@@ -10,11 +10,12 @@ export class EvoalScopeComputation extends DefaultScopeComputation {
     }
     
     override async computeExports(document: LangiumDocument<AstNode>): Promise<AstNodeDescription[]> {
+
         const exportedDescriptions: AstNodeDescription[] = [];
         for (const childNode of AstUtils.streamAllContents(document.parseResult.value)) {
             //all possible exported types
             if (isTypeDefinition(childNode)||isConstantDefinition(childNode)|| isFunctionDefinition(childNode)
-                    || isDataDescription(childNode) || isProblemInstance(childNode)|| isDataTypeDefinition(childNode)) {
+                    || isDataDescription(childNode) || isProblemInstance(childNode)|| isDataTypeDefinition(childNode) || isEnumDefinition(childNode)) {
                 var fullyQualifiedName = this.getQualifiedName(childNode, childNode.name);
                 exportedDescriptions.push(this.descriptions.createDescription(childNode, fullyQualifiedName, document));
             }
