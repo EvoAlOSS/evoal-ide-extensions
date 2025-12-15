@@ -1,10 +1,18 @@
-grammar DataDescriptionLanguage
-import 'evoal-base-language'
-import 'model-types'
+grammar DataDescriptionLanguage 
+import '../../base/langium/evoal-base-language'
+import '../../base/langium/types-types'
 
 entry DataDescriptionModelRule returns DataDescriptionModule:
     (imports+=ImportRule )* 'module' name=QualifiedName  '{' ('types' ':' (types+=DataTypeDefinitionRule )* )? ('data' ':' (descriptions+=DataDescriptionRule )* )? ('constraints' ':' (constraints+=StatementRule )* )? '}'  
 ;
+
+interface DataDescriptionModule {
+    name:string
+    imports: Import[]
+    types: DataTypeDefinition[]
+    descriptions: DataDescription[]
+    constraints: Expression[]
+}
 
 ScaleType returns ScaleType:
     ScaleType_Nominal | ScaleType_Ordinal | ScaleType_Cardinal | ScaleType_Quotient
@@ -22,8 +30,17 @@ RepresentationType_Integer returns RepresentationType_Integer: 'integer' ;
 RepresentationType_Boolean returns RepresentationType_Boolean: 'boolean' ;
 RepresentationType_String returns RepresentationType_String: 'string' ;
 
+
 DataTypeDefinitionRule returns DataTypeDefinition:
-    (constraints2+=ConstraintRule )* scale=ScaleType  'type' name=StringOrId  ('description' ':' description=STRING  )? ('with' 'constraints' ':' (constraints+=StatementRule )* )? ';'  
+    BaseDataTypeTypeDefinitionRule | EnumTypeDefinitionRule 
+;
+
+BaseDataTypeTypeDefinitionRule returns DataTypeTypeDefinition:
+    (constraints+=ConstraintRule )* scale=ScaleType  'type' name=StringOrId  ('with' 'constraints' ':' (constraints+=StatementRule )* )? ';'  
+;
+
+EnumTypeDefinitionRule returns EnumDefinition:
+    (constraints+=ConstraintRule )* scale=ScaleType  'enum' name=StringOrId  '(' literals+=EnumLiteralRule  (',' literals+=EnumLiteralRule  )* ')' ('with' 'constraints' ':' (constraints+=StatementRule )* )? ';'  
 ;
 
 DataDescriptionRule returns DataDescription:
@@ -31,15 +48,15 @@ DataDescriptionRule returns DataDescription:
 ;
 
 TypedBaseDataDescriptionRule returns TypedBaseDataDescription:
-    (constraints2+=ConstraintRule )* representation=RepresentationType  'data' name=StringOrId  'of' 'type' ^type=[DataTypeDefinition:QualifiedName ] ('with' 'constraints' ':' (constraints+=StatementRule )* )? ';'  
+    (constraints+=ConstraintRule )* representation=RepresentationType  'data' name=StringOrId  'of' (('type' ^type=[DataTypeTypeDefinition:QualifiedName ] ) | ('enum' ^type=[EnumDefinition:QualifiedName ] ) )('with' 'constraints' ':' (constraints+=StatementRule )* )? ';'  
 ;
 
 UntypedBaseDataDescriptionRule returns UntypedBaseDataDescription:
-    (constraints2+=ConstraintRule )* (scale=ScaleType )? representation=RepresentationType  'data' name=StringOrId  ('with' 'constraints' ':' (constraints+=StatementRule )* )? ';'  
+    (constraints+=ConstraintRule )* (scale=ScaleType )? representation=RepresentationType  'data' name=StringOrId  ('with' 'constraints' ':' (constraints+=StatementRule )* )? ';'  
 ;
 
 StructuredDataDescriptionRule returns StructuredDataDescription:
-    'data' name=StringOrId  'of' 'instance' ^type=[TypeDefinition:QualifiedName ] ';'  
+    (constraints+=ConstraintRule )* 'data' name=StringOrId  'of' 'instance' ^type=[ClassDefinition:QualifiedName ] ';'  
 ;
 
 StatementRule returns Expression:

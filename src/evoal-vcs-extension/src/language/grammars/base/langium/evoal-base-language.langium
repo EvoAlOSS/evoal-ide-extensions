@@ -1,6 +1,6 @@
-grammar EvoalBaseLanguage
+grammar BaseLanguage
 import 'Terminals'
-import 'model-types'
+import 'types-types'
 
 entry ExpressionRule returns Expression:
     OrExpressionRule 
@@ -36,7 +36,7 @@ ComparisonOperator returns ComparisonOperator:
     ComparisonOperator_LessThan
 ;
 
-ComparisonOperator_GreaterThan returns string: '>' ;
+ComparisonOperator_GreaterThan returns ComparisonOperator_GreaterThan: '>' ;
 ComparisonOperator_GreaterEqual returns string: ">=" ;
 ComparisonOperator_Equal returns string: "=" ;
 ComparisonOperator_Unequal returns string: "!=" ;
@@ -50,8 +50,8 @@ AddOrSubtractExpressionRule returns AddOrSubtractExpression:
 AddOrSubtractOperator returns AddOrSubtractOperator:
     AddOrSubtractOperator_Add | AddOrSubtractOperator_Subtract
 ;
-AddOrSubtractOperator_Add returns string: '+' ;
-AddOrSubtractOperator_Subtract returns string: '-' ;
+AddOrSubtractOperator_Add returns AddOrSubtractOperator_Add: '+' ;
+AddOrSubtractOperator_Subtract returns AddOrSubtractOperator_Subtract: '-' ;
 
 MultiplyDivideModuloExpressionRule returns MultiplyDivideModuloExpression:
     leftOperand=PowerOfExpressionRule  (operators+=MultiplyDivideModuloOperator  operands+=PowerOfExpressionRule  )*  
@@ -69,15 +69,15 @@ PowerOfExpressionRule returns PowerOfExpression:
 ;
 
 UnaryAddOrSubtractExpressionRule returns UnaryAddOrSubtractExpression:
-    (operators+=AddOrSubtractOperator )* subExpression=ValueRule   
+    (operators+=AddOrSubtractOperator )* subExpression=ReadExpressionRule   
 ;
 
-ValueRule returns Value:
-    ArrayRule | CallRule | BaseLiteralRule | ParanthesesRule | ReferenceRule 
+ReadExpressionRule returns ReadExpression:
+    ListRule | CallRule | LiteralRule | ParanthesesRule | ReferenceRule
 ;
 
-ArrayRule returns List:
-    {List} '[' (values+=ValueRule  (',' values+=ValueRule  )* )? ']'  
+ListRule returns List:
+    {List} '[' (values+=ReadExpressionRule  (',' values+=ReadExpressionRule  )* )? ']'  
 ;
 
 ParanthesesRule returns Parantheses:
@@ -85,31 +85,47 @@ ParanthesesRule returns Parantheses:
 ;
 
 CallRule returns Call:
-    function=FunctionNameRule  '(' (parameters+=ExpressionRule  (',' parameters+=ExpressionRule  )* )? ')'  
+    function=[FunctionDefinition:QualifiedName ] '(' (parameters+=ExpressionRule  (',' parameters+=ExpressionRule  )* )? ')'  
 ;
 
-ReferenceRule returns ValueReference:
-    ConstantReferenceRule | DataReferenceRule | SelfReferenceRule
-;
-
-DataReferenceRule returns DataReference:
-    'data' definition=[DataDescription:QualifiedName ]  
+ReferenceRule returns ConstantExpression:
+    EnumLiteralDefinitionReferenceRule | LiteralDefinitionReferenceRule | TypeDefinitionReferenceRule | SelfReferenceRule
 ;
 
 SelfReferenceRule returns SelfReference:
     {SelfReference} 'value'  
 ;
 
-ConstantReferenceRule returns ConstantReference:
-    definition=[ConstantDefinition:QualifiedName ] 
+EnumLiteralRule returns EnumLiteralDefinition:
+    name=StringOrId  
 ;
 
-BaseLiteralRule returns Literal:
-    NumberLiteralRule | StringLiteralRule | BooleanLiteralRule | InstanceLiteralRule 
+EnumLiteralDefinitionReferenceRule returns EnumLiteralDefinitionReference:
+    definition=[EnumLiteralDefinition:QualifiedName]
+    ;
+
+LiteralDefinitionReferenceRule returns LiteralDefinitionReference:
+    definition=[LiteralDefinition:QualifiedName ] 
+;
+
+TypeDefinitionReferenceRule returns TypeDefinitionReference:
+    BaseDataReferenceRule | StructuredDataDescriptionReferenceRule 
+;
+
+BaseDataReferenceRule returns TypeDefinitionReference:
+    'data' definition=[BaseDataDescription:QualifiedName ]  
+;
+
+StructuredDataDescriptionReferenceRule returns TypeDefinitionReference:
+    'instance' definition=[StructuredDataDescription:QualifiedName ]  
+;
+
+LiteralRule returns Literal:
+    NumberLiteralRule | StringLiteralRule | BooleanLiteralRule | InstanceLiteralRule
 ;
 
 InstanceLiteralRule returns Instance:
-    definition=[TypeDefinition:QualifiedName ] '{' attributes+=AttributeRule * '}'  
+    definition=[ClassDefinition:QualifiedName ] '{' attributes+=AttributeRule * '}'  
 ;
 
 AttributeRule returns Attribute:
@@ -125,46 +141,44 @@ RealLiteralRule returns RealLiteral:
 ;
 
 IntegerLiteralRule returns IntegerLiteral:
-    literal=INT (factor=Factor )?  
+    literal=INT  (factor=Factor )?  
 ;
 
 StringLiteralRule returns StringLiteral:
-    value=STRING  
+    literal=STRING  
 ;
 
 Factor returns Factor:
-    Factor_Yotta | Factor_Zetta | Factor_Exa | Factor_Peta | Factor_Tera | 
-    Factor_Giga | Factor_Mega | Factor_Kilo | Factor_Hecto | Factor_Deka | 
-    Factor_Deci | Factor_Centi | Factor_Milli | Factor_Micro | Factor_Nano | 
-    Factor_Piko | Factor_Femto | Factor_Atto | Factor_Zepto | Factor_Yocto
+    Factor_Yotta | Factor_Zetta | Factor_Exa | Factor_Peta | Factor_Tera | Factor_Giga | Factor_Mega | Factor_Kilo | Factor_Hecto | Factor_Deka | Factor_Deci | Factor_Centi | Factor_Milli | Factor_Micro | Factor_Nano | Factor_Piko | Factor_Femto | Factor_Atto | Factor_Zepto | Factor_Yocto
 ;
+
 Factor_Yotta returns Factor_Yotta: 'Y' ;
-Factor_Zetta returns string: 'Z' ;
-Factor_Exa returns string: 'E' ;
-Factor_Peta returns string: 'P' ;
-Factor_Tera returns string: 'T' ;
-Factor_Giga returns string: 'G' ;
-Factor_Mega returns string: 'M' ;
-Factor_Kilo returns string: 'k' ;
-Factor_Hecto returns string: 'h' ;
-Factor_Deka returns string: 'da' ;
-Factor_Deci returns string: 'd' ;
-Factor_Centi returns string: 'c' ;
-Factor_Milli returns string: 'm' ;
-Factor_Micro returns string: 'µ' ;
-Factor_Nano returns string: 'n' ;
-Factor_Piko returns string: 'p' ;
-Factor_Femto returns string: 'f' ;
-Factor_Atto returns string: 'a' ;
-Factor_Zepto returns string: 'z' ;
-Factor_Yocto returns string: 'y' ;
+Factor_Zetta returns Factor_Zetta: 'Z' ;
+Factor_Exa returns Factor_Exa: 'E' ;
+Factor_Peta returns Factor_Peta: 'P' ;
+Factor_Tera returns Factor_Tera: 'T' ;
+Factor_Giga returns Factor_Giga: 'G' ;
+Factor_Mega returns Factor_Mega: 'M' ;
+Factor_Kilo returns Factor_Kilo: 'k' ;
+Factor_Hecto returns Factor_Hecto: 'h' ;
+Factor_Deka returns Factor_Deka: 'da' ;
+Factor_Deci returns Factor_Deci: 'd' ;
+Factor_Centi returns Factor_Centi: 'c' ;
+Factor_Milli returns Factor_Milli: 'm' ;
+Factor_Micro returns Factor_Micro: 'µ' ;
+Factor_Nano returns Factor_Nano: 'n' ;
+Factor_Piko returns Factor_Piko: 'p' ;
+Factor_Femto returns Factor_Femto: 'f' ;
+Factor_Atto returns Factor_Atto: 'a' ;
+Factor_Zepto returns Factor_Zepto: 'z' ;
+Factor_Yocto returns Factor_Yocto: 'y' ;
 
 BooleanLiteralRule returns BooleanLiteral:
-    {BooleanLiteral} (value?='true'  | 'false' ) 
+    {BooleanLiteral} (literal?='true'  | 'false' ) 
 ;
 
-TypeDefinitionRule returns TypeDefinition:
-    (constraints+=ConstraintRule )* (abstract?='abstract' )? 'type' name=StringOrId  ('extends' superType=[TypeDefinition:QualifiedName ] )? '{' attributes+=AttributeDefinitionRule * '}'  
+ClassDefinitionRule returns ClassDefinition:
+    (constraints+=ConstraintRule )* (abstract?='abstract' )? 'type' name=StringOrId  ('extends' superType=[ClassDefinition:QualifiedName ] )? '{' attributes+=AttributeDefinitionRule * '}'  
 ;
 
 ConstraintRule returns Instance:
@@ -172,19 +186,31 @@ ConstraintRule returns Instance:
 ;
 
 AttributeDefinitionRule returns AttributeDefinition:
-    (constraints+=ConstraintRule )* name=StringOrId  ':' ^type=TypeRule  (':=' initialisation=ExpressionRule  )? ';'  
+    (constraints+=ConstraintRule )* name=StringOrId  ':' (optional?='optional')?  ^type=TypeRule  (':=' initialisation=ExpressionRule  )? ';'  
 ;
 
 TypeRule returns Type:
-    StringTypeRule | IntTypeRule | RealTypeRule | BooleanTypeRule | LiteralTypeRule | ArrayTypeRule | InstanceTypeRule | VoidTypeRule | ExpressionTypeRule | DataTypeRule 
+    ArrayTypeRule | BaseTypeRule | TypeReferenceRule | EnumReferenceRule | ExpressionTypeRule | LiteralTypeRule | DataTypeRule 
+;
+
+BaseTypeRule returns BaseType:
+    StringTypeRule | IntTypeRule | RealTypeRule | BooleanTypeRule | VoidTypeRule 
+;
+
+EnumReferenceRule returns DefinitionReference:
+    'enum' definition=[EnumDefinition:QualifiedName ]  
+;
+
+TypeReferenceRule returns DefinitionReference:
+    'instance' definition=[ClassDefinition:QualifiedName ]  
 ;
 
 LiteralTypeRule returns LiteralType:
     {LiteralType} 'literal'  
 ;
 
-InstanceTypeRule returns InstanceType:
-    {InstanceType} 'instance' definition=[TypeDefinition:QualifiedName ]  
+DataTypeRule returns DataType:
+    {DataType} 'data'  
 ;
 
 StringTypeRule returns StringType:
@@ -211,10 +237,6 @@ VoidTypeRule returns VoidType:
     {VoidType} 'void'  
 ;
 
-DataTypeRule returns DataType:
-    {DataType} 'data'  
-;
-
 ArrayTypeRule returns ArrayType:
     'array' elements=TypeRule   
 ;
@@ -233,10 +255,6 @@ ParameterRule returns Parameter:
 
 ImportRule returns Import:
     'import' language=STRING  'from' importedNamespace=QualifiedName  ";"  
-;
-
-FunctionNameRule returns DefinedFunctionName:
-    definition=[FunctionDefinition:QualifiedName ] 
 ;
 
 QualifiedName returns string:

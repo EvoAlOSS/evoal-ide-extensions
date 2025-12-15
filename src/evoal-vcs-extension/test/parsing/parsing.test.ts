@@ -1,60 +1,86 @@
-import { beforeAll, describe, expect, test } from "vitest";
+import { beforeAll, describe, test } from "vitest";
 import { EmptyFileSystem, type LangiumDocument } from "langium";
-import { expandToString as s } from "langium/generate";
 import { parseHelper } from "langium/test";
-import { createEvoalBaseLanguageServices } from "../../src/language/evoal-base-language-module.js";
-import { Model, isModel } from "../../src/language/generated/ast.js";
+import { createEvoalDSLsServices } from "../../src/language/evoal-dsls-module.js";
+import { Definition, DefinitionModule } from "../../src/language/generated/ast.js";
 
-let services: ReturnType<typeof createEvoalBaseLanguageServices>;
-let parse:    ReturnType<typeof parseHelper<Model>>;
-let document: LangiumDocument<Model> | undefined;
+let services: ReturnType<typeof createEvoalDSLsServices>;
+let parse:    ReturnType<typeof parseHelper<DefinitionModule>>;
+let document: LangiumDocument<DefinitionModule> | undefined;
+
+const grammarServices = createEvoalDSLsServices(EmptyFileSystem).Definition;
+const tokenBuilder = grammarServices.parser.TokenBuilder;
 
 beforeAll(async () => {
-    services = createEvoalBaseLanguageServices(EmptyFileSystem);
-    parse = parseHelper<Model>(services.EvoalBaseLanguage);
+    services = createEvoalDSLsServices(EmptyFileSystem);
+    parse = parseHelper<DefinitionModule>(services.Definition);
+    const text = `
+            import "definitions" from 'de.evoal.core.constraints';
 
+            module de.evoal.optimisation.core {
+                
+                /**
+                 * Abstract base type for initial population strategies.
+                 */
+                abstract type 'initial-population' {}
+                
+
+                /**
+                * reads candidate from file and uses this candidate
+                * as the starting point.
+                */
+                type 'specify-candidates' extends 'initial-population' {
+                    'candidate-file' : optional string;
+
+                    'candidate-list': optional array instance candidate;
+
+                    //determines order of candidates read from file. Random (default) or linear.
+                    'random': boolean := true;
+                }
+            }
+        `
+    
+    const parseResult = await parseHelper<DefinitionModule>(grammarServices)(text);
+    const grammar = parseResult.parseResult.value.types[1].attributes; // This is your DefinitionModule
+    console.log(grammar)
+    console.log(parseResult.parseResult.parserErrors);
+    //const tokens = tokenBuilder.buildTokens(grammar);
     // activate the following if your linking test requires elements from a built-in library, for example
     // await services.shared.workspace.WorkspaceManager.initializeWorkspace([]);
 });
 
 describe('Parsing tests', () => {
 
-    test('parse simple model', async () => {
+    test.only('parse simple model', async () => {
         document = await parse(`
-            person Langium
-            Hello Langium!
+            import "definitions" from 'de.evoal.core.constraints';
+
+            module de.evoal.optimisation.core {
+                
+                /**
+                 * Abstract base type for initial population strategies.
+                 */
+                abstract type 'initial-population' {}
+                
+
+                /**
+                * reads candidate from file and uses this candidate
+                * as the starting point.
+                */
+                type 'specify-candidates' extends 'initial-population' {
+                    'candidate-file' : optional string;
+
+                    'candidate-list': optional array instance candidate;
+
+                    //determines order of candidates read from file. Random (default) or linear.
+                    'random': boolean := true;
+                }
         `);
 
         // check for absence of parser errors the classic way:
         //  deactivated, find a much more human readable way below!
         // expect(document.parseResult.parserErrors).toHaveLength(0);
 
-        expect(
-            // here we use a (tagged) template expression to create a human readable representation
-            //  of the AST part we are interested in and that is to be compared to our expectation;
-            // prior to the tagged template expression we check for validity of the parsed document object
-            //  by means of the reusable function 'checkDocumentValid()' to sort out (critical) typos first;
-            checkDocumentValid(document) || s`
-                Persons:
-                  ${document.parseResult.value?.persons?.map(p => p.name)?.join('\n  ')}
-                Greetings to:
-                  ${document.parseResult.value?.greetings?.map(g => g.person.$refText)?.join('\n  ')}
-            `
-        ).toBe(s`
-            Persons:
-              Langium
-            Greetings to:
-              Langium
-        `);
+        //console.log(document.parseResult)
     });
 });
-
-function checkDocumentValid(document: LangiumDocument): string | undefined {
-    return document.parseResult.parserErrors.length && s`
-        Parser errors:
-          ${document.parseResult.parserErrors.map(e => e.message).join('\n  ')}
-    `
-        || document.parseResult.value === undefined && `ParseResult is 'undefined'.`
-        || !isModel(document.parseResult.value) && `Root AST object is a ${document.parseResult.value.$type}, expected a '${Model}'.`
-        || undefined;
-}

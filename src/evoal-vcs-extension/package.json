@@ -68,10 +68,7 @@
         "languages": [
             {
                 "id": "evoal-base-language",
-                "aliases": [
-                    "evoal-base-language",
-                    "evoal-base-language"
-                ],
+                "aliases": [],
                 "extensions": [
                     ".base"
                 ],
@@ -79,10 +76,7 @@
             },
             {
                 "id": "evoal-definition-language",
-                "aliases": [
-                    "evoal-definition-language",
-                    "evoal-definition-language"
-                ],
+                "aliases": [],
                 "extensions": [
                     ".dl"
                 ],
@@ -90,10 +84,7 @@
             },
             {
                 "id": "evoal-data-description-language",
-                "aliases": [
-                    "evoal-data-description-language",
-                    "evoal-data-description-language"
-                ],
+                "aliases": [],
                 "extensions": [
                     ".ddl"
                 ],
@@ -101,10 +92,7 @@
             },
             {
                 "id": "evoal-optimisation-language",
-                "aliases": [
-                    "evoal-optimisation-language",
-                    "evoal-optimisation-language"
-                ],
+                "aliases": [],
                 "extensions": [
                     ".ol"
                 ],
@@ -112,10 +100,7 @@
             },
             {
                 "id": "evoal-generator-language",
-                "aliases": [
-                    "evoal-generator-language",
-                    "evoal-generator-language"
-                ],
+                "aliases": [],
                 "extensions": [
                     ".generator"
                 ],
@@ -123,12 +108,17 @@
             },
             {
                 "id": "evoal-machine-learning-language",
-                "aliases": [
-                    "evoal-machine-learning-language",
-                    "evoal-machine-learning-language"
-                ],
+                "aliases": [],
                 "extensions": [
                     ".mll"
+                ],
+                "configuration": "./language-configuration.json"
+            },
+            {
+                "id": "evoal-instance-language",
+                "aliases": [],
+                "extensions": [
+                    ".instance"
                 ],
                 "configuration": "./language-configuration.json"
             }
@@ -256,15 +246,11 @@
             }
         ]
     },
-    "activationEvents": [
-        "onLanguage:evoal-data-description-language",
-        "onLanguage:evoal-optimisation-language",
-        "onLanguage:evoal-generator-language",
-        "onLanguage:evoal-machine-learning-language"
-    ],
+    "activationEvents": ["onLanguage:evoal-definition-language"
+],
     "repository": {
       "type": "git",
       "url": "https://gitlab.informatik.uni-bremen.de/evoal/source/evoal-ide-extensions.git"
      },
-    "main": "./dist/extension/main.cjs"
+    "main": "./out/extension/main.cjs"
 }

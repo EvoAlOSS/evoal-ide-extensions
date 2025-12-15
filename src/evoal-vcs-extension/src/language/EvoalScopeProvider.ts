@@ -1,9 +1,10 @@
 import { AstNode, AstNodeDescription, AstUtils, DefaultScopeProvider, EMPTY_SCOPE, ReferenceInfo, Scope } from "langium";
-import { AttributeDefinition, DefinitionModule, Import, isAttribute, isConstantDefinition, 
+import { AttributeDefinition, ClassDefinition, DefinitionModule, Import, isAttribute, isClassDefinition, isConstantDefinition, 
     isDataDescription, isDataTypeDefinition, 
+    isEnumDefinition, 
+    isEnumLiteralDefinition, 
     isFunctionDefinition, isProblemInstance, 
-    isTypeDefinition,
-    TypeDefinition} from "./generated/ast.js";
+    isTypeDefinition} from "./generated/ast.js";
 
 export class EvoalScopeProvider extends DefaultScopeProvider {
 
@@ -20,7 +21,7 @@ export class EvoalScopeProvider extends DefaultScopeProvider {
                 const candidate = container as any;
                 if ('definition' in candidate && candidate.definition?.ref) {
                     const type = candidate.definition.ref;
-                    if (isTypeDefinition(type)) {
+                    if (isClassDefinition(type)) {
                         const attributes = this.getAllAttributes(type);
                         const descriptions = attributes
                             .filter(attr => attr.name)
@@ -48,11 +49,11 @@ export class EvoalScopeProvider extends DefaultScopeProvider {
         return this.createScope(allDescriptions);
     }
 
-    getAllAttributes(typeDef: TypeDefinition): AttributeDefinition[] {
+    getAllAttributes(typeDef: ClassDefinition): AttributeDefinition[] {
         const result: AttributeDefinition[] = [];
-        const visited = new Set<TypeDefinition>();
+        const visited = new Set<ClassDefinition>();
     
-        function collect(current: TypeDefinition | undefined) {
+        function collect(current: ClassDefinition | undefined) {
             if (!current || visited.has(current)) return;
             visited.add(current);
             //console.log(current.$type);
@@ -84,12 +85,15 @@ export class EvoalScopeProvider extends DefaultScopeProvider {
                 isFunctionDefinition(node) ||
                 isDataDescription(node) || 
                 isProblemInstance(node) || 
-                isDataTypeDefinition(node)
+                isDataTypeDefinition(node) ||
+                isEnumDefinition(node) || 
+                isEnumLiteralDefinition(node)
             ) {
                 //console.log("in local scope provision")
                 if (node.name) {
-                    // Create an AstNodeDescription with unqualified name
-                    descriptions.push(this.descriptions.createDescription(node, node.name, document));
+                    // Create an AstNodeDescription with unqualified name, for enums use custom name provider
+                    const qualifiedName = this.nameProvider.getName(node) ?? node.name;
+                    descriptions.push(this.descriptions.createDescription(node, qualifiedName, document));
                 }
             }
         }
@@ -130,97 +134,4 @@ export class EvoalScopeProvider extends DefaultScopeProvider {
     
         return this.createScope(aliasDescriptions);
     }
-    
-    /*
-    override getScope(context: ReferenceInfo): Scope {
-        // Get the document from the context container
-        const document = AstUtils.getDocument(context.container);
-        
-        // Cast the document's parse result to the specific module type (DefinitionModule)
-        const definitionModel = document.parseResult.value as DefinitionModule;
-    
-    
-        // If imports are present, we need both imported and exported nodes
-        if (definitionModel.imports && definitionModel.imports.length > 0) {
-            // Add the exported nodes from the global scope
-            const globalExports = this.getExportedNodesFromGlobalScope(context);
-
-            // Add the internal (local) imported nodes from the current file
-            const internalImports = this.getImportedNodesFromCurrentFile(context);
-            return this.createScope(globalExports.concat(internalImports));
-        } else {
-            // If no imports are present, just resolve references from the current file
-            const internalImports = this.getImportedNodesFromCurrentFile(context);
-            return this.createScope(internalImports);
-        }
-    }
-
-    private getExportedNodesFromGlobalScope(context: ReferenceInfo): AstNodeDescription[] {
-        const document = AstUtils.getDocument(context.container);
-        const definitionModel = document.parseResult.value as DefinitionModule;//a technicality to access the imports
-        const imports:Import[] = definitionModel.imports;
-        const import_paths:string[] = [];
-        for (let i of imports) {
-            let extension:string = (i.language=="data")?".ddl":".dl";
-            let path = i.importedNamespace.replaceAll(".", "/");
-            let import_file = path+extension;
-            import_paths.push(import_file); //add path plus file extension
-        }
-
-        const allElements = this.indexManager.allElements().toArray();
-    
-        const filtered = allElements.filter(desc => {
-            const docUri = desc.documentUri;
-            const docPath = docUri.toString();
-            for (const expected of import_paths) {
-                if (docPath.endsWith(expected)) {
-                    return true;
-                }
-            }
-            return false;
-        });
-    
-        return filtered;
-    }
-    
-
-    private getImportedNodesFromCurrentFile(context: ReferenceInfo): AstNodeDescription[] {
-        // Get the current document (i.e., current file)
-        const document = AstUtils.getDocument(context.container);
-        
-        // Get the model (AST) of the current file
-        const model = document.parseResult.value;
-    
-        // Initialize an array to collect node descriptions
-        const descriptions: AstNodeDescription[] = [];
-    
-        // Go through all nodes in the current file
-        for (const childNode of AstUtils.streamAllContents(model)) {
-            // Check for TypeDefinitions (or other types you are interested in)
-            if (isTypeDefinition(childNode) || isConstantDefinition(childNode) || isFunctionDefinition(childNode)
-                    || isProblemInstance(childNode) || isDataDescription(childNode)) {
-                // If it's a type definition, create a description for it
-                const fullyQualifiedName = this.getQualifiedName(childNode, childNode.name);
-                descriptions.push(this.descriptions.createDescription(childNode, fullyQualifiedName, document));
-                descriptions.push(this.descriptions.createDescription(childNode, childNode.name, document));
-            }
-        }
-        return descriptions;
-    }
-        */
-
-    /**
-     * Build a qualified name for a model node
-     */
-    /*
-    private getQualifiedName(node: AstNode, name: string|undefined): string {
-        let parent: AstNode | undefined = node.$container;
-        while (isTypeDefinition(parent) || isDefinitionModule(parent)) {
-            // Iteratively prepend the name of the parent namespace
-            // This allows us to work with nested namespaces
-            name = `${parent.name}.${name}`;
-            parent = parent.$container;
-        }
-        return name ?? "";
-    }*/
 }

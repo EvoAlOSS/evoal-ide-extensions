@@ -1,34 +1,39 @@
-import type { Reference, ValidationAcceptor, ValidationChecks } from 'langium';
+import { type Reference, type ValidationAcceptor, type ValidationChecks } from 'langium';
 import { isAddOrSubtractExpression, isAndExpression, isBooleanLiteral, isCall, isComparisonExpression, 
-    isConstantReference, isDataReference, isInstance, isIntegerLiteral, isList, isMultiplyDivideModuloExpression, 
+    isInstance, isIntegerLiteral, isList, isMultiplyDivideModuloExpression, 
     isNotExpression, isOrExpression, isParantheses, isPowerOfExpression, isRealLiteral, 
-    isSelfReference, InstanceType, isStringLiteral, isUnaryAddOrSubtractExpression, 
+    isSelfReference, isStringLiteral, isUnaryAddOrSubtractExpression, 
     isXorExpression, type Attribute, type AttributeDefinition, 
-    type EvoalBaseLanguageAstType, type Instance, type TypeDefinition } from './generated/ast.js';
-import type { EvoalBaseLanguageServices } from './evoal-base-language-module.js';
+    type EvoalDSLsAstType, type Instance,  
+    ClassDefinition,
+    DefinitionReference,
+    isTypeDefinitionReference,
+    isDataType} from './generated/ast.js';
+import type { EvoalDSLsServices } from './evoal-dsls-module.js';
 
 /**
  * Register custom validation checks.
  */
-export function registerValidationChecks(services: EvoalBaseLanguageServices) {
+export function registerValidationChecks(services: EvoalDSLsServices) {
     const registry = services.validation.ValidationRegistry;
-    const validator = services.validation.EvoalBaseLanguageValidator;
-    const checks: ValidationChecks<EvoalBaseLanguageAstType> = {
-        Instance : validator.checkInstanceAttributeDefinitions,
-        Attribute: validator.checkAttributeType
+    //const validator = services.validation.EvoalDSLsValidator;
+    const checks: ValidationChecks<EvoalDSLsAstType> = {
+        //Instance : validator.checkInstanceAttributeDefinitions,
+        //Attribute: validator.checkAttributeType
     };
-    registry.register(checks, validator);
+    registry.register(checks);
 }
 
 /**
  * Implementation of custom validations.
  */
-export class EvoalBaseLanguageValidator {
+export class EvoalDSLsValidator {
 
     //TODO type checking for attributes values (instance type safety, integer, string, etc)
     checkAttributeType(attr: Attribute, accept: ValidationAcceptor): void {
         const def = attr.definition?.ref;
         const value = attr.value;
+        console.log("SAY SOMETHING")
     
         if (!def || !value || !def.type) return;
     
@@ -42,25 +47,25 @@ export class EvoalBaseLanguageValidator {
             );
         }
 
-        if (expectedType.$type=="InstanceType") {
-            let exp_instance_type:InstanceType = expectedType as InstanceType;
-            let act_instance_type:Instance = actualType.expression as Instance;
+        if (expectedType.$type=="DefinitionReference") {
+            let exp_instance_type:DefinitionReference = expectedType as DefinitionReference;
+            //let act_instance_type:DefinitionReference = actualType.expression as DefinitionReference;
             console.log(exp_instance_type.definition.$nodeDescription?.name);
-            const exp_instance_name:string | undefined = exp_instance_type.definition.$nodeDescription?.name;
+            //const exp_instance_name:string | undefined = exp_instance_type.definition.$nodeDescription?.name;
 
-            if (!this.isTypeOrExtendsType(act_instance_type, exp_instance_name)) {
+            /*if (!this.isTypeOrExtendsType(act_instance_type, exp_instance_name)) {
                 accept('error',
                     `Expected instance of ${exp_instance_name} but found ${act_instance_type.definition.$nodeDescription?.name}`,
                     { node: attr, property: 'value' }
                 );
-            }
+            }*/ //TODO unbreak this. Need to get instance out.
         }
     }
 
     isTypeOrExtendsType(actual:Instance, expected_name:string|undefined):boolean {
         //todo climb up supertype searching for match until no supertype
         let matched = false;
-        let cur_type: Reference<TypeDefinition> | null = actual.definition;
+        let cur_type: Reference<ClassDefinition> | null = actual.definition;
         let cur_name = cur_type.$nodeDescription?.name
         while (!matched) {
             if (cur_type == null) return false;
@@ -78,7 +83,7 @@ export class EvoalBaseLanguageValidator {
     }
 
     getExpressionType(expr: any): { type: string, expression: any } {
-
+        console.log("HELP ANYONE TEHRE!s")
         // Literal types
         if (isStringLiteral(expr)) return { type: 'StringType', expression: expr };
         if (isBooleanLiteral(expr)) return { type: 'BooleanType', expression: expr };
@@ -91,11 +96,11 @@ export class EvoalBaseLanguageValidator {
         }
     
         // References
-        if (isDataReference(expr)) return { type: 'DataType', expression: expr };
-        if (isConstantReference(expr)) {
+        if (isDataType(expr)) return { type: 'DataType', expression: expr };
+        if (isTypeDefinitionReference(expr)) { //TODO no idea if this is right. Before it was "isConstantReference"
             const constant = expr.definition?.ref;
-            return constant?.type
-                ? this.getExpressionType(constant.type)
+            return constant?.$type
+                ? this.getExpressionType(constant.$type)
                 : { type: 'unknown', expression: expr };
         }
         if (isSelfReference(expr)) return { type: 'self', expression: expr };
@@ -126,28 +131,29 @@ export class EvoalBaseLanguageValidator {
     }
     
     checkInstanceAttributeDefinitions(instance: Instance, accept: ValidationAcceptor): void {
-        const typeDef = instance.definition?.ref;
-        if (!typeDef) return;
+        console.log("SAY SOMETHING")
+        const classDef = instance.definition?.ref;
+        if (!classDef) return;
     
-        const allowedDefs = new Set<AttributeDefinition>(this.getAllAttributes(typeDef));
+        const allowedDefs = new Set<AttributeDefinition>(this.getAllAttributes(classDef));
         const allowedNames = new Set(Array.from(allowedDefs).map(def => def.name));
         //console.log('AllowedDefs for type', typeDef.name, ':', Array.from(allowedDefs).map(d => d.name));
         for (const attr of instance.attributes) {
             const attrDef = attr.definition?.ref;
             if (attrDef && !allowedNames.has(attrDef.name)) {
                 accept('error',
-                    `Attribute ${attrDef.name} is not defined in type ${typeDef.name} or its supertypes.`,
+                    `Attribute ${attrDef.name} is not defined in type ${classDef.name} or its supertypes.`,
                     { node: attr, property: 'definition' }
                 );
             }
         }
     }
 
-    getAllAttributes(typeDef: TypeDefinition): AttributeDefinition[] {
+    getAllAttributes(typeDef: ClassDefinition): AttributeDefinition[] {
         const result: AttributeDefinition[] = [];
-        const visited = new Set<TypeDefinition>();
+        const visited = new Set<ClassDefinition>();
     
-        function collect(current: TypeDefinition | undefined) {
+        function collect(current: ClassDefinition | undefined) {
             if (!current || visited.has(current)) return;
             visited.add(current);
             //console.log(current.$type);
