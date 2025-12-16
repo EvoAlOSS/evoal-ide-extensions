@@ -3,7 +3,7 @@ import { AttributeDefinition, ClassDefinition, DefinitionModule, Import, isAttri
     isDataDescription, isDataTypeDefinition, 
     isEnumDefinition, 
     isEnumLiteralDefinition, 
-    isFunctionDefinition, isProblemInstance, 
+    isFunctionDefinition, isNamedVariable, isProblemInstance, 
     isTypeDefinition} from "./generated/ast.js";
 
 export class EvoalScopeProvider extends DefaultScopeProvider {
@@ -85,7 +85,8 @@ export class EvoalScopeProvider extends DefaultScopeProvider {
                 isProblemInstance(node) || 
                 isDataTypeDefinition(node) ||
                 isEnumDefinition(node) || 
-                isEnumLiteralDefinition(node)
+                isEnumLiteralDefinition(node) ||
+                isNamedVariable(node)
             ) {
                 //console.log("in local scope provision")
                 if (node.name) {
