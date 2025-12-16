@@ -1,8 +1,16 @@
 {
     "name": "evoal-dsl",
-    "description": "EvoAl DSL language extension",
     "version": "0.0.1",
-    "type": "module",
+    "displayName"   : "EvoAl Extension",
+    "description"   : "Extension that allows a simple usage of EvoAl from within VSCode.",
+    "categories"    : ["Data Science", "Programming Languages"],
+    "icon"          : "assets/images/logo.png",
+    "pricing"       : "Free",
+    "type"          : "module",
+    "bugs"          : {
+        "url"       : "https://gitlab.informatik.uni-bremen.de/evoal/source/evoal-ide-extensions/-/issues"
+    },
+    "homepage"      : "https://www.evoal.de",
     "scripts": {
         "build": "tsc -b tsconfig.src.json && node esbuild.mjs",
         "watch": "concurrently -n tsc,esbuild -c blue,yellow \"tsc -b tsconfig.src.json --watch\" \"node esbuild.mjs --watch\"",
@@ -56,14 +64,10 @@
         "node": "18.19.1",
         "npm": "10.2.4"
     },
-    "displayName": "evoal-dsl",
     "engines": {
         "vscode": "^1.67.0",
         "node": ">=18.0.0"
     },
-    "categories": [
-        "Programming Languages"
-    ],
     "contributes": {
         "languages": [
             {
@@ -246,8 +250,7 @@
             }
         ]
     },
-    "activationEvents": ["onLanguage:evoal-definition-language"
-],
+    "activationEvents": ["onLanguage:evoal-definition-language"],
     "repository": {
       "type": "git",
       "url": "https://gitlab.informatik.uni-bremen.de/evoal/source/evoal-ide-extensions.git"
