@@ -1,7 +1,7 @@
 import { AstNode, AstNodeDescription, DefaultScopeComputation, 
     LangiumDocument, AstUtils,
     LangiumCoreServices} from "langium";
-import { isConstantDefinition, isDataDescription, isDataDescriptionModule, isDataTypeDefinition, isDefinitionModule, isEnumDefinition, isFunctionDefinition, isProblemInstance, isTypeDefinition } from './generated/ast.js';
+import { isConstantDefinition, isDataDescription, isDataDescriptionModule, isDataTypeDefinition, isDefinitionModule, isEnumDefinition, isEnumLiteralDefinition, isFunctionDefinition, isProblemInstance, isTypeDefinition } from './generated/ast.js';
 
 export class EvoalScopeComputation extends DefaultScopeComputation {
 
@@ -15,8 +15,9 @@ export class EvoalScopeComputation extends DefaultScopeComputation {
         for (const childNode of AstUtils.streamAllContents(document.parseResult.value)) {
             //all possible exported types
             if (isTypeDefinition(childNode)||isConstantDefinition(childNode)|| isFunctionDefinition(childNode)
-                    || isDataDescription(childNode) || isProblemInstance(childNode)|| isDataTypeDefinition(childNode) || isEnumDefinition(childNode)) {
-                var fullyQualifiedName = this.getQualifiedName(childNode, childNode.name);
+                    || isDataDescription(childNode) || isProblemInstance(childNode)|| isDataTypeDefinition(childNode) || isEnumDefinition(childNode)
+                || isEnumLiteralDefinition(childNode)) {
+                var fullyQualifiedName = this.getQualifiedName(childNode, this.nameProvider.getName(childNode) ?? childNode.name);
                 exportedDescriptions.push(this.descriptions.createDescription(childNode, fullyQualifiedName, document));
             }
         }
@@ -28,9 +29,12 @@ export class EvoalScopeComputation extends DefaultScopeComputation {
      */
     private getQualifiedName(node: AstNode, name: string|undefined): string {
         let parent: AstNode | undefined = node.$container;
-        while (isTypeDefinition(parent) || isDefinitionModule(parent) || isDataDescriptionModule(parent)) {
-            // Iteratively prepend the name of the parent namespace
-            name = `${parent.name}.${name}`;
+        while (isEnumDefinition(parent) || isTypeDefinition(parent) || isDefinitionModule(parent) || isDataDescriptionModule(parent)) {
+            //if the direct parent is an enum, ignore becuause we already prepended the name
+            if (!isEnumDefinition(parent)) {
+                // Iteratively prepend the name of the parent namespace
+                name = `${parent.name}.${name}`;
+            }
             parent = parent.$container;
         }
         return name ?? "";

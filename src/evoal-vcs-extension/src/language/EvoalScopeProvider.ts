@@ -71,8 +71,6 @@ export class EvoalScopeProvider extends DefaultScopeProvider {
         collect(typeDef);
         return result;
     }
-    
-    
 
     private getLocalScope(model: AstNode, context: ReferenceInfo): Scope {
         const document = AstUtils.getDocument(context.container);
@@ -117,17 +115,17 @@ export class EvoalScopeProvider extends DefaultScopeProvider {
             if (!desc.node) continue;
             const fqn = desc.name;
             for (const namespace of importedNamespaces) {
-                if (fqn.startsWith(namespace)) {
-                    const unqualified = fqn.split('.').pop();
+                if (fqn === namespace || fqn.startsWith(namespace + '.')) {
+                    const unqualified = fqn.slice(namespace.length).replace(/^\./, '');
                     if (!unqualified) continue;
-    
+
                     const alias = this.descriptions.createDescription(
                         desc.node,
                         unqualified
                     );
-    
+
                     aliasDescriptions.push(alias);
-                    break; 
+                    break;
                 }
             }
         }
