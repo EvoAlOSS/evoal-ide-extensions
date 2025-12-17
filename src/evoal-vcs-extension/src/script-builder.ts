@@ -73,7 +73,7 @@ export class ScriptBuilder {
 
     private generateRunScript(filePath:string, fileDir:string, fileEnding:string):string {
         const logging = this.evoal_args.CORE.LOGGING + this.logging_level;
-        const script_path = path.resolve(__dirname, '../bland_script.sh');
+        const script_path = path.resolve(__dirname, '../../bland_script.sh');
         //TODO SEARCH PATH
         let search_paths : string[] = [];
         let search_path:any;
