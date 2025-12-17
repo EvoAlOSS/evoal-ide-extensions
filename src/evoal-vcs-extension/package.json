@@ -1,11 +1,12 @@
 {
     "name": "evoal-dsl",
     "version": "0.0.1",
-    "displayName"   : "EvoAl Extension",
+    "displayName"   : "EvoAl",
     "description"   : "Extension that allows a simple usage of EvoAl from within VSCode.",
     "categories"    : ["Data Science", "Programming Languages"],
     "icon"          : "assets/images/logo.png",
     "pricing"       : "Free",
+    "publisher"     : "evoal",
     "type"          : "module",
     "bugs"          : {
         "url"       : "https://gitlab.informatik.uni-bremen.de/evoal/source/evoal-ide-extensions/-/issues"
