@@ -149,22 +149,22 @@
             "explorer/context": [
                 {
                     "command": "evoal.runAlg",
-                    "when": "resourceLangId == optlang || resourceLangId == mllang || resourceLangId == genlang",
+                    "when": "resourceLangId == evoal-optimisation-language || resourceLangId == evoal-machine-learning-language || resourceLangId == evoal-generator-language",
                     "group": "navigation"
                 },
                 {
                     "command": "evoal.runEval",
-                    "when": "resourceLangId == optlang",
+                    "when": "resourceLangId == evoal-optimisation-language",
                     "group": "navigation"
                 },
                 {
                     "command": "evoal.runWithSurrogate",
-                    "when": "resourceLangId == optlang",
+                    "when": "resourceLangId == evoal-machine-learning-language",
                     "group": "navigation"
                 },
                 {
                     "command": "evoal.setSurrogateFolder",
-                    "when": "resourceLangId == optlang",
+                    "when": "resourceLangId == evoal-machine-learning-language",
                     "group": "navigation"
                 }
             ]
@@ -250,7 +250,7 @@
             }
         ]
     },
-    "activationEvents": ["onLanguage:evoal-definition-language"],
+    "activationEvents": [],
     "repository": {
       "type": "git",
       "url": "https://gitlab.informatik.uni-bremen.de/evoal/source/evoal-ide-extensions.git"
