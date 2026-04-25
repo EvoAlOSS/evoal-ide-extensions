@@ -1,4 +1,4 @@
-import '../../base/langium/types-types'
+import 'types-types'
 
 interface NamedVariable extends Variable {
 	name: string

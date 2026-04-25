@@ -3,7 +3,7 @@
     "languages": [{
         "id": "evoal-base-language",
         "grammar": "src/language/grammars/base/langium/evoal-base-language.langium",
-        "fileExtensions": [".base"],
+        "fileExtensions": [],
         "textMate": {
             "out": "syntaxes/evoal-base-language.tmLanguage.json"
         },
@@ -77,7 +77,6 @@
             "out": "src/syntaxes/evoal-instance-language.monarch.ts"
         }
     }
-
 ],
     "out": "src/language/generated"
 }

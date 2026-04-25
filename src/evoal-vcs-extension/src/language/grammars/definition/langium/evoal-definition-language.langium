@@ -1,19 +1,19 @@
 grammar DefinitionLanguage
-import '../../base/langium/evoal-base-language'
-import '../../base/langium/types-types'
+import '../../base/langium/evoal-base-language';
+import '../../base/langium/types-types';
+
+import 'definition-types';
 
 entry DefinitionModelRule returns DefinitionModule:
-    (imports+=ImportRule )* 'module' name=QualifiedName  '{' ((enums+=EnumTypeDefinitionRule ) | (types+=ClassDefinitionRule ) | (functions+=FunctionDefinitionRule ) | constants+=ConstantDefinitionRule  )*'}'  
+    ModuleRule  '{'
+        (
+            enums     += EnumTypeDefinitionRule |
+            classes   += ClassDefinitionRule    |
+            functions += FunctionDefinitionRule |
+            constants += ConstantDefinitionRule
+        )*
+    '}'  
 ;
-
-interface DefinitionModule {
-    imports: Import[]
-    name:string
-    enums: EnumDefinition[]
-    types: ClassDefinition[]
-    functions: FunctionDefinition[]
-    constants:ConstantDefinition[]
-}
 
 EnumTypeDefinitionRule returns EnumDefinition:
     (constraints+=ConstraintRule )* scale=ScaleType  'enum' name=StringOrId  '(' literals+=EnumLiteralRule  (',' literals+=EnumLiteralRule  )* ')' ('with' 'constraints' ':' (constraints+=StatementRule )* )? ';'  

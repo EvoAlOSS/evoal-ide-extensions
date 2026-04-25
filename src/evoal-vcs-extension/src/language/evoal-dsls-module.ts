@@ -74,7 +74,6 @@ export const EvoalSharedModule: Module<EvoalSharedServices, DeepPartial<EvoalSha
  */
 export function createEvoalDSLsServices(context: DefaultSharedModuleContext): {
     shared: LangiumSharedServices,
-    services: EvoalDSLsServices,
     EvoalBaseLanguage: EvoalDSLsServices,
     Optimisation: EvoalDSLsServices,
     MachineLearning: EvoalDSLsServices,
@@ -88,11 +87,7 @@ export function createEvoalDSLsServices(context: DefaultSharedModuleContext): {
         EvoalDSLsGeneratedSharedModule,
         EvoalSharedModule
     );
-    const services = inject(
-        createDefaultModule({ shared }),
-        BaseLanguageGeneratedModule,
-        EvoalDSLsModule
-    );
+
     const EvoalBaseLanguage = inject(
         createDefaultModule({ shared }),
         BaseLanguageGeneratedModule,
@@ -128,7 +123,7 @@ export function createEvoalDSLsServices(context: DefaultSharedModuleContext): {
         InstanceLanguageGeneratedModule,
         EvoalDSLsModule
     );
-    shared.ServiceRegistry.register(services);
+
     shared.ServiceRegistry.register(EvoalBaseLanguage);
     shared.ServiceRegistry.register(Optimisation);
     shared.ServiceRegistry.register(MachineLearning);
@@ -148,6 +143,6 @@ export function createEvoalDSLsServices(context: DefaultSharedModuleContext): {
         shared.workspace.ConfigurationProvider.initialized({});
     }
 
-    return { shared, services, EvoalBaseLanguage, Optimisation, MachineLearning, DataDescription, Definition, Generator, Instance };
+    return { shared, EvoalBaseLanguage, Optimisation, MachineLearning, DataDescription, Definition, Generator, Instance };
 }
 

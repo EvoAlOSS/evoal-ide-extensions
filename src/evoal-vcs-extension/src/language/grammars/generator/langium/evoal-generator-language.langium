@@ -1,30 +1,25 @@
 grammar GeneratorLanguage
+
 import '../../base/langium/evoal-base-language'
+import '../../base/langium/generator-types'
+
 import '../../base/langium/types-types'
-import 'generator-types'
 
 entry GeneratorModuleRule returns GeneratorModule:
-    (imports+=ImportRule )* "module" name=QualifiedName  "{" (pipelines+=PipelineDefinitionRule )* body=BodyRule  "}"  
+    ModuleRule "{"
+        (pipelines+=PipelineDefinitionRule )*
+        body=BodyRule
+    "}"  
 ;
 
 PipelineDefinitionRule returns PipelineDefinition:
     'pipeline' name=StringOrId  '[' steps+=StepRule * ']'  
 ;
 
-StepRule returns Step:
-    ConcreteStepRule | PipelineStepRule 
-;
-
-ConcreteStepRule returns ConcreteStep:
-    'step' '{' 'component' instance=InstanceLiteralRule  ('reads' '[' (reads+=BaseDataReferenceRule  (',' reads+=BaseDataReferenceRule  )* )? ']' ';' )? ('writes' '[' (writes+=BaseDataReferenceRule  (',' writes+=BaseDataReferenceRule  )* )? ']' ';' )? '}'  
-;
-
-PipelineStepRule returns PipelineStep:
-    'pipeline' definition=[PipelineDefinition:QualifiedName ]  
-;
-
 BodyRule returns Block:
-    {Block} 'begin' (statements+=StatementRule )* 'end'  
+    'begin'
+        (statements+=StatementRule )*
+    'end'  
 ;
 
 StatementRule returns Statement:
@@ -32,7 +27,8 @@ StatementRule returns Statement:
 ;
 
 ForStatementRule returns ForStatement:
-    'for' var=NamedVariableRule  'in' range=RangeRule  body=BodyRule   
+    'for' var=NamedVariableRule  'in' range=RangeRule
+    body=BodyRule   
 ;
 
 NamedVariableRule returns NamedVariable:
@@ -53,14 +49,6 @@ CounterRangeRule returns CounterRange:
 
 ApplyStatementRule returns ApplyStatement:
     'write' file=STRING  'with' count=LiteralRule  'samples' 'from' 'executing' '[' pipelines+=VariableReferenceRule  (',' pipelines+=VariableReferenceRule  )* ']' ';'  
-;
-
-GeneratorReferenceRule returns ConstantExpression:
-    ReferenceRule | VariableReferenceRule 
-;
-
-VariableReferenceRule returns VariableReference:
-    variable=[NamedVariable:StringOrId ] 
 ;
 
 CallBuiltInFunctionRule returns CallBuiltinFunction:

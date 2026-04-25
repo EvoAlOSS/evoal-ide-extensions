@@ -1,83 +1,98 @@
 grammar BaseLanguage
+
 import 'Terminals'
+import 'model-types'
 import 'types-types'
+import 'expression-types'
+import 'generator-types'
+import 'execution-types'
 
 entry ExpressionRule returns Expression:
     OrExpressionRule 
 ;
 
 OrExpressionRule returns OrExpression:
-    subExpressions+=XorExpressionRule  ("OR" subExpressions+=XorExpressionRule  )*  
+    subExpressions += XorExpressionRule  ("OR" subExpressions += XorExpressionRule  )*  
 ;
 
 XorExpressionRule returns XorExpression:
-    subExpressions+=AndExpressionRule  ("XOR" subExpressions+=AndExpressionRule  )*  
+    subExpressions += AndExpressionRule  ("XOR" subExpressions += AndExpressionRule  )*  
 ;
 
 AndExpressionRule returns AndExpression:
-    subExpressions+=NotExpressionRule  ("AND" subExpressions+=NotExpressionRule  )*  
+    subExpressions += NotExpressionRule  ("AND" subExpressions += NotExpressionRule  )*  
 ;
 
 NotExpressionRule returns NotExpression:
-    (negated?="!" )? operand=ComparisonExpressionRule   
+    (negated?="!" )? operand = ComparisonExpressionRule   
 ;
 
 ComparisonExpressionRule returns ComparisonExpression:
-    leftOperand=AddOrSubtractExpressionRule  (comparison+=PartialComparisonExpressionRule )*  
+    leftOperand = AddOrSubtractExpressionRule (comparison += PartialComparisonExpressionRule )*  
 ;
 
 PartialComparisonExpressionRule returns PartialComparisonExpression:
-    operator=ComparisonOperator  subExpression=AddOrSubtractExpressionRule   
+    operator = ComparisonOperator subExpression = AddOrSubtractExpressionRule   
 ;
 
 ComparisonOperator returns ComparisonOperator:
-    ComparisonOperator_GreaterThan | ComparisonOperator_GreaterEqual | 
-    ComparisonOperator_Equal | ComparisonOperator_Unequal | ComparisonOperator_LessEqual | 
-    ComparisonOperator_LessThan
+    ComparisonOperator_GreaterThan
+    | ComparisonOperator_GreaterEqual
+    | ComparisonOperator_Equal
+    | ComparisonOperator_Unequal
+    | ComparisonOperator_LessEqual
+    | ComparisonOperator_LessThan
 ;
 
 ComparisonOperator_GreaterThan returns ComparisonOperator_GreaterThan: '>' ;
-ComparisonOperator_GreaterEqual returns string: ">=" ;
-ComparisonOperator_Equal returns string: "=" ;
-ComparisonOperator_Unequal returns string: "!=" ;
-ComparisonOperator_LessEqual returns string: "<=" ;
-ComparisonOperator_LessThan returns string: "<" ;
+ComparisonOperator_GreaterEqual returns string: '>=' ;
+ComparisonOperator_Equal returns string: '=' ;
+ComparisonOperator_Unequal returns string: '!=' ;
+ComparisonOperator_LessEqual returns string: '<=' ;
+ComparisonOperator_LessThan returns string: '<' ;
 
 AddOrSubtractExpressionRule returns AddOrSubtractExpression:
-    leftOperand=MultiplyDivideModuloExpressionRule  (operators+=AddOrSubtractOperator  operands+=MultiplyDivideModuloExpressionRule  )*  
+    leftOperand = MultiplyDivideModuloExpressionRule  (operators += AddOrSubtractOperator operands += MultiplyDivideModuloExpressionRule  )*  
 ;
 
 AddOrSubtractOperator returns AddOrSubtractOperator:
-    AddOrSubtractOperator_Add | AddOrSubtractOperator_Subtract
+    AddOrSubtractOperator_Add
+    | AddOrSubtractOperator_Subtract
 ;
 AddOrSubtractOperator_Add returns AddOrSubtractOperator_Add: '+' ;
 AddOrSubtractOperator_Subtract returns AddOrSubtractOperator_Subtract: '-' ;
 
 MultiplyDivideModuloExpressionRule returns MultiplyDivideModuloExpression:
-    leftOperand=PowerOfExpressionRule  (operators+=MultiplyDivideModuloOperator  operands+=PowerOfExpressionRule  )*  
+    leftOperand = PowerOfExpressionRule (operators += MultiplyDivideModuloOperator operands += PowerOfExpressionRule  )*  
 ;
 
 MultiplyDivideModuloOperator returns MultiplyDivideModuloOperator:
-    MultiplyDivideModuloOperator_Multiply | MultiplyDivideModuloOperator_Divide | MultiplyDivideModuloOperator_Modulo
+    MultiplyDivideModuloOperator_Multiply
+    | MultiplyDivideModuloOperator_Divide
+    | MultiplyDivideModuloOperator_Modulo
 ;
 MultiplyDivideModuloOperator_Multiply returns MultiplyDivideModuloOperator_Multiply: '*' ;
 MultiplyDivideModuloOperator_Divide returns MultiplyDivideModuloOperator_Divide: "/" ;
 MultiplyDivideModuloOperator_Modulo returns MultiplyDivideModuloOperator_Modulo: '%' ;
 
 PowerOfExpressionRule returns PowerOfExpression:
-    leftOperand=UnaryAddOrSubtractExpressionRule  ('^' rightOperand=PowerOfExpressionRule  )?  
+    leftOperand = UnaryAddOrSubtractExpressionRule  ('^' rightOperand = PowerOfExpressionRule  )?  
 ;
 
 UnaryAddOrSubtractExpressionRule returns UnaryAddOrSubtractExpression:
-    (operators+=AddOrSubtractOperator )* subExpression=ReadExpressionRule   
+    (operators += AddOrSubtractOperator)* subExpression = ReadExpressionRule   
 ;
 
 ReadExpressionRule returns ReadExpression:
-    ListRule | CallRule | LiteralRule | ParanthesesRule | ReferenceRule
+    ListRule
+    | CallRule
+    | LiteralRule
+    | ParanthesesRule
+    | ReferenceRule 
 ;
 
 ListRule returns List:
-    {List} '[' (values+=ReadExpressionRule  (',' values+=ReadExpressionRule  )* )? ']'  
+    '[' (values += ReadExpressionRule  (',' values += ReadExpressionRule)* )? ']'  
 ;
 
 ParanthesesRule returns Parantheses:
@@ -89,27 +104,29 @@ CallRule returns Call:
 ;
 
 ReferenceRule returns ConstantExpression:
-    EnumLiteralDefinitionReferenceRule | LiteralDefinitionReferenceRule | TypeDefinitionReferenceRule | SelfReferenceRule
+    ValuelDefinitionReferenceRule
+    | AttributeReferenceRule
+    | TypeDefinitionReferenceRule 
+    | VariableReferenceRule
+    
 ;
 
 SelfReferenceRule returns SelfReference:
-    {SelfReference} 'value'  
+	{SelfReference} 'self' | 'value'
 ;
 
-EnumLiteralRule returns EnumLiteralDefinition:
-    name=StringOrId  
+
+VariableReferenceRule returns VariableReference:
+    variable=[NamedVariable:StringOrId ] 
 ;
 
-EnumLiteralDefinitionReferenceRule returns EnumLiteralDefinitionReference:
-    definition=[EnumLiteralDefinition:QualifiedName]
-    ;
-
-LiteralDefinitionReferenceRule returns LiteralDefinitionReference:
-    definition=[LiteralDefinition:QualifiedName ] 
+ValuelDefinitionReferenceRule returns ValueDefinitionReference:
+    definition = [ValueDefinition:QualifiedName ] 
 ;
 
 TypeDefinitionReferenceRule returns TypeDefinitionReference:
-    BaseDataReferenceRule | StructuredDataDescriptionReferenceRule 
+    BaseDataReferenceRule
+    | StructuredDataDescriptionReferenceRule 
 ;
 
 BaseDataReferenceRule returns TypeDefinitionReference:
@@ -121,7 +138,11 @@ StructuredDataDescriptionReferenceRule returns TypeDefinitionReference:
 ;
 
 LiteralRule returns Literal:
-    NumberLiteralRule | StringLiteralRule | BooleanLiteralRule | InstanceLiteralRule
+    NumberLiteralRule
+    | StringLiteralRule
+    | BooleanLiteralRule
+    | InstanceLiteralRule
+    | StepRule 
 ;
 
 InstanceLiteralRule returns Instance:
@@ -137,48 +158,70 @@ NumberLiteralRule returns NumberLiteral:
 ;
 
 RealLiteralRule returns RealLiteral:
-    literal=DOUBLE  (factor=Factor )?  
+    literal=DOUBLE  (factor=FactorRule )?  
 ;
 
 IntegerLiteralRule returns IntegerLiteral:
-    literal=INT  (factor=Factor )?  
+    literal=INT  (factor=FactorRule )?  
 ;
 
 StringLiteralRule returns StringLiteral:
     literal=STRING  
 ;
 
-Factor returns Factor:
-    Factor_Yotta | Factor_Zetta | Factor_Exa | Factor_Peta | Factor_Tera | Factor_Giga | Factor_Mega | Factor_Kilo | Factor_Hecto | Factor_Deka | Factor_Deci | Factor_Centi | Factor_Milli | Factor_Micro | Factor_Nano | Factor_Piko | Factor_Femto | Factor_Atto | Factor_Zepto | Factor_Yocto
+FactorRule returns Factor:
+    FactorRule_Yotta
+    | FactorRule_Zetta
+    | FactorRule_Exa
+    | FactorRule_Peta
+    | FactorRule_Tera
+    | FactorRule_Giga
+    | FactorRule_Mega
+    | FactorRule_Kilo
+    | FactorRule_Hecto
+    | FactorRule_Deka
+    | FactorRule_Deci
+    | FactorRule_Centi
+    | FactorRule_Milli
+    | FactorRule_Micro
+    | FactorRule_Nano
+    | FactorRule_Piko
+    | FactorRule_Femto
+    | FactorRule_Atto
+    | FactorRule_Zepto
+    | FactorRule_Yocto
 ;
 
-Factor_Yotta returns Factor_Yotta: 'Y' ;
-Factor_Zetta returns Factor_Zetta: 'Z' ;
-Factor_Exa returns Factor_Exa: 'E' ;
-Factor_Peta returns Factor_Peta: 'P' ;
-Factor_Tera returns Factor_Tera: 'T' ;
-Factor_Giga returns Factor_Giga: 'G' ;
-Factor_Mega returns Factor_Mega: 'M' ;
-Factor_Kilo returns Factor_Kilo: 'k' ;
-Factor_Hecto returns Factor_Hecto: 'h' ;
-Factor_Deka returns Factor_Deka: 'da' ;
-Factor_Deci returns Factor_Deci: 'd' ;
-Factor_Centi returns Factor_Centi: 'c' ;
-Factor_Milli returns Factor_Milli: 'm' ;
-Factor_Micro returns Factor_Micro: 'µ' ;
-Factor_Nano returns Factor_Nano: 'n' ;
-Factor_Piko returns Factor_Piko: 'p' ;
-Factor_Femto returns Factor_Femto: 'f' ;
-Factor_Atto returns Factor_Atto: 'a' ;
-Factor_Zepto returns Factor_Zepto: 'z' ;
-Factor_Yocto returns Factor_Yocto: 'y' ;
+FactorRule_Yotta returns Factor_Yotta: 'Y' ;
+FactorRule_Zetta returns Factor_Zetta: 'Z' ;
+FactorRule_Exa returns Factor_Exa: 'E' ;
+FactorRule_Peta returns Factor_Peta: 'P' ;
+FactorRule_Tera returns Factor_Tera: 'T' ;
+FactorRule_Giga returns Factor_Giga: 'G' ;
+FactorRule_Mega returns Factor_Mega: 'M' ;
+FactorRule_Kilo returns Factor_Kilo: 'k' ;
+FactorRule_Hecto returns Factor_Hecto: 'h' ;
+FactorRule_Deka returns Factor_Deka: 'da' ;
+FactorRule_Deci returns Factor_Deci: 'd' ;
+FactorRule_Centi returns Factor_Centi: 'c' ;
+FactorRule_Milli returns Factor_Milli: 'm' ;
+FactorRule_Micro returns Factor_Micro: 'µ' ;
+FactorRule_Nano returns Factor_Nano: 'n' ;
+FactorRule_Piko returns Factor_Piko: 'p' ;
+FactorRule_Femto returns Factor_Femto: 'f' ;
+FactorRule_Atto returns Factor_Atto: 'a' ;
+FactorRule_Zepto returns Factor_Zepto: 'z' ;
+FactorRule_Yocto returns Factor_Yocto: 'y' ;
 
 BooleanLiteralRule returns BooleanLiteral:
     {BooleanLiteral} (literal?='true'  | 'false' ) 
 ;
 
 ClassDefinitionRule returns ClassDefinition:
-    (constraints+=ConstraintRule )* (abstract?='abstract' )? 'type' name=StringOrId  ('extends' superType=[ClassDefinition:QualifiedName ] )? '{' attributes+=AttributeDefinitionRule * '}'  
+    (constraints+=ConstraintRule )*
+    (abstract?='abstract' )? 'type' name=StringOrId  ('extends' superType=[ClassDefinition:QualifiedName ] )? '{'
+        attributes+=AttributeDefinitionRule*
+    '}'  
 ;
 
 ConstraintRule returns Instance:
@@ -186,15 +229,25 @@ ConstraintRule returns Instance:
 ;
 
 AttributeDefinitionRule returns AttributeDefinition:
-    (constraints+=ConstraintRule )* name=StringOrId  ':' (optional?='optional')?  ^type=TypeRule  (':=' initialisation=ExpressionRule  )? ';'  
+    (constraints+=ConstraintRule )* name=StringOrId  ':' (optional?='optional' )? ^type=TypeRule  (':=' initialisation=ExpressionRule  )? ';'  
 ;
 
 TypeRule returns Type:
-    ArrayTypeRule | BaseTypeRule | TypeReferenceRule | EnumReferenceRule | ExpressionTypeRule | LiteralTypeRule | DataTypeRule 
+    ArrayTypeRule
+    | BaseTypeRule
+    | TypeReferenceRule
+    | EnumReferenceRule
+    | ExpressionTypeRule
+    | LiteralTypeRule
+    | DataTypeRule 
 ;
 
 BaseTypeRule returns BaseType:
-    StringTypeRule | IntTypeRule | RealTypeRule | BooleanTypeRule | VoidTypeRule 
+    StringTypeRule
+    | IntTypeRule
+    | RealTypeRule
+    | BooleanTypeRule
+    | VoidTypeRule 
 ;
 
 EnumReferenceRule returns DefinitionReference:
@@ -205,6 +258,11 @@ TypeReferenceRule returns DefinitionReference:
     'instance' definition=[ClassDefinition:QualifiedName ]  
 ;
 
+AttributeReferenceRule returns AttributeReference:
+    self = SelfReferenceRule
+
+    ('.' chain += ValuelDefinitionReferenceRule)*
+;
 LiteralTypeRule returns LiteralType:
     {LiteralType} 'literal'  
 ;
@@ -257,10 +315,30 @@ ImportRule returns Import:
     'import' language=STRING  'from' importedNamespace=QualifiedName  ";"  
 ;
 
+StepRule returns Step:
+    ConcreteStepRule | PipelineStepRule 
+;
+
+ConcreteStepRule returns ConcreteStep:
+    'step' '{' 'component' instance=InstanceLiteralRule  ('reads' '[' (reads+=BaseDataReferenceRule  (',' reads+=BaseDataReferenceRule  )* )? ']' ';' )? ('writes' '[' (writes+=BaseDataReferenceRule  (',' writes+=BaseDataReferenceRule  )* )? ']' ';' )? '}'  
+;
+
+PipelineStepRule returns PipelineStep:
+    'pipeline' definition=[PipelineDefinition:QualifiedName ]
+;
+
 QualifiedName returns string:
     StringOrId ('.' StringOrId )*  
 ;
 
+EnumLiteralRule returns EnumLiteralDefinition:
+    name=StringOrId
+;
+
 StringOrId returns string:
     QUOTED_ID | ID 
+;
+
+fragment ModuleRule:
+    (imports+=ImportRule )* "module" name=QualifiedName 
 ;

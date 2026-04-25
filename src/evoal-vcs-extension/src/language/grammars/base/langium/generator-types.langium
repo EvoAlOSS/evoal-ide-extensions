@@ -1,9 +1,7 @@
 import 'execution-types'
-import '../../base/langium/types-types'
+import 'model-types'
 
-interface GeneratorModule {
-	name: string
-	imports: Import[]
+interface GeneratorModule extends Module {
 	pipelines: PipelineDefinition[]
 	body: Block
 }

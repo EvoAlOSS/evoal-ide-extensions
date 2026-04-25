@@ -1,19 +1,21 @@
 {
     "compilerOptions": {
-        "target": "ES2017",
-        "module": "Node16",
+        "target": "ES2020",
+        "module": "NodeNext",
+        "moduleResolution": "nodenext",
         "lib": [
+            "ES2020",
             "ESNext",
             "DOM",
             "WebWorker"
         ],
         "sourceMap": true,
         "outDir": "out",
+        "inlineSources": true,
         "strict": true,
         "noUnusedLocals": true,
         "noImplicitReturns": true,
         "noImplicitOverride": true,
-        "moduleResolution": "Node16",
         "esModuleInterop": true,
         "skipLibCheck": true,
         "forceConsistentCasingInFileNames": true,
@@ -25,6 +27,8 @@
         "test/**/*.ts"
     ],
     "exclude": [
-        "node_modules"
+        "**/lib/**/*",
+        "**/out/**/*",
+        "**/node_modules/**/*"
     ]
 }

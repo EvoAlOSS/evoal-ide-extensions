@@ -1,13 +1,12 @@
 grammar InstanceLanguage
-import '../../base/langium/evoal-base-language'
-import '../../base/langium/types-types'
+
+import '../../base/langium/evoal-base-language';
+
+import 'instance-types';
 
 entry InstanceModuleRule returns InstanceModule:
-    {InstanceModule} (imports+=ImportRule )* 'instances' '=' '[' ('instance' instances+=InstanceLiteralRule  (',' 'instance' instances+=InstanceLiteralRule  )* )? ']' ';'  
+    name = "unnamed" (imports+=ImportRule )* 'instances' '=' '['
+        ('instance' instances+=InstanceLiteralRule  (',' 'instance' instances+=InstanceLiteralRule  )* )?
+    ']' ';'  
 ;
-
-interface InstanceModule{
-    imports: Import[]
-    instances: Instance[]
-}
 

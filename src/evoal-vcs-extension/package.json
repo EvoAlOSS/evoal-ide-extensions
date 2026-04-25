@@ -1,17 +1,20 @@
 {
     "name": "evoal-dsl",
-    "version": "0.0.1",
-    "displayName"   : "EvoAl",
-    "description"   : "Extension that allows a simple usage of EvoAl from within VSCode.",
-    "categories"    : ["Data Science", "Programming Languages"],
-    "icon"          : "assets/images/logo.png",
-    "pricing"       : "Free",
-    "publisher"     : "evoal",
-    "type"          : "module",
-    "bugs"          : {
-        "url"       : "https://gitlab.informatik.uni-bremen.de/evoal/source/evoal-ide-extensions/-/issues"
+    "version": "2026.4.1",
+    "displayName": "EvoAl",
+    "description": "Extension that allows a simple usage of EvoAl from within VSCode.",
+    "categories": [
+        "Data Science",
+        "Programming Languages"
+    ],
+    "icon": "assets/images/logo.png",
+    "pricing": "Free",
+    "publisher": "evoal",
+    "type": "module",
+    "bugs": {
+        "url": "https://gitlab.informatik.uni-bremen.de/evoal/source/evoal-ide-extensions/-/issues"
     },
-    "homepage"      : "https://www.evoal.de",
+    "homepage": "https://www.evoal.de",
     "scripts": {
         "build": "tsc -b tsconfig.src.json && node esbuild.mjs",
         "watch": "concurrently -n tsc,esbuild -c blue,yellow \"tsc -b tsconfig.src.json --watch\" \"node esbuild.mjs --watch\"",
@@ -31,35 +34,38 @@
     "dependencies": {
         "@codingame/monaco-vscode-editor-service-override": "~3.2.3",
         "@codingame/monaco-vscode-keybindings-service-override": "~3.2.3",
-        "@vscode/vsce": "^3.7.0",
-        "chalk": "~5.3.0",
-        "commander": "~11.0.0",
-        "langium": "~3.4.0",
+        "@vscode/vsce": "^3.9.1",
+        "adm-zip": "^0.5.10",
+        "async-mutex": "^0.5.0",
+        "chalk": "~5.6.2",
+        "commander": "~14.0.3",
+        "langium": "~4.2.2",
         "monaco-editor": "npm:@codingame/monaco-vscode-editor-api@~3.2.3",
         "monaco-editor-wrapper": "~4.0.2",
         "monaco-languageclient": "~8.1.1",
         "monaco-vscode-api": "npm:@codingame/monaco-vscode-api@~3.2.3",
-        "simple-statistics": "^7.8.7",
+        "simple-statistics": "^7.8.9",
         "vscode-languageclient": "~9.0.1",
         "vscode-languageserver": "~9.0.1"
     },
     "devDependencies": {
-        "@codingame/esbuild-import-meta-url-plugin": "~1.0.2",
-        "@types/mocha": "^10.0.9",
-        "@types/node": "^24.10.1",
-        "@types/vscode": "~1.67.0",
-        "@typescript-eslint/eslint-plugin": "~7.3.1",
-        "@typescript-eslint/parser": "~7.3.1",
-        "@vscode/test-cli": "^0.0.10",
-        "@vscode/test-electron": "^2.4.1",
-        "concurrently": "~8.2.1",
-        "esbuild": "^0.27.0",
-        "eslint": "~8.57.0",
+        "@codingame/esbuild-import-meta-url-plugin": "~1.0.3",
+        "@types/adm-zip": "^0.5.5",
+        "@types/mocha": "^10.0.10",
+        "@types/node": "^25.6.0",
+        "@types/vscode": "~1.116.0",
+        "@typescript-eslint/eslint-plugin": "~8.58.2",
+        "@typescript-eslint/parser": "~8.58.2",
+        "@vscode/test-cli": "^0.0.12",
+        "@vscode/test-electron": "^2.5.2",
+        "concurrently": "~9.2.1",
+        "esbuild": "^0.28.0",
+        "eslint": "~10.2.1",
         "http-server": "~14.1.1",
-        "langium-cli": "~3.4.0",
-        "typescript": "~5.1.6",
-        "vite": "^7.2.4",
-        "vitest": "^4.0.12"
+        "langium-cli": "~4.2.0",
+        "typescript": "~6.0.3",
+        "vite": "^8.0.8",
+        "vitest": "^4.1.4"
     },
     "volta": {
         "node": "18.19.1",
@@ -74,9 +80,7 @@
             {
                 "id": "evoal-base-language",
                 "aliases": [],
-                "extensions": [
-                    ".base"
-                ],
+                "extensions": [],
                 "configuration": "./language-configuration.json"
             },
             {
@@ -144,10 +148,19 @@
             {
                 "command": "evoal.setSurrogateFolder",
                 "title": "Set Surrogate Folder"
+            },
+            {
+                "command": "evoal.search-path.select-folder",
+                "title": "Select folder"
             }
         ],
         "menus": {
             "explorer/context": [
+                {
+                    "command": "evoal.search-path.select-folder",
+                    "when": "true",
+                    "title": "Select folders"
+                },
                 {
                     "command": "evoal.runAlg",
                     "when": "resourceLangId == evoal-optimisation-language || resourceLangId == evoal-machine-learning-language || resourceLangId == evoal-generator-language",
@@ -172,12 +185,21 @@
         },
         "configuration": {
             "type": "object",
-            "title": "EvoAl Settings",
+            "title": "EvoAl",
             "properties": {
                 "evoal.home": {
                     "type": "string",
-                    "default": "",
+                    "default": "~/bin/evoal",
                     "description": "Path to the EvoAl home."
+                },
+                "evoal.search-path": {
+                    "type": "array",
+                    "items": {
+                        "type": "string",
+                        "description": "Search path folder"
+                    },
+                    "default": [],
+                    "description": "A list of search path folders"
                 },
                 "evoal.logging": {
                     "type": "string",
@@ -253,8 +275,8 @@
     },
     "activationEvents": [],
     "repository": {
-      "type": "git",
-      "url": "https://gitlab.informatik.uni-bremen.de/evoal/source/evoal-ide-extensions.git"
-     },
+        "type": "git",
+        "url": "https://gitlab.informatik.uni-bremen.de/evoal/source/evoal-ide-extensions.git"
+    },
     "main": "./out/extension/main.cjs"
 }
