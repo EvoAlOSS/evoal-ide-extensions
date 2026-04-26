@@ -304,46 +304,23 @@ class JarTextDocumentContentProvider
     implements vscode.TextDocumentContentProvider
 {
     async provideTextDocumentContent(uri: vscode.Uri): Promise<string> {
-        console.log('[JarContentProvider] uri.toString()  =', uri.toString());
-        console.log('[JarContentProvider] uri.scheme      =', uri.scheme);
-        console.log('[JarContentProvider] uri.authority   =', uri.authority);
-        console.log('[JarContentProvider] uri.path        =', uri.path);
-
-        const decoded = decodeJarUri(uri.toString());
-        console.log('[JarContentProvider] decoded =', JSON.stringify(decoded));
+        const decoded = decodeJarUri(`${uri.scheme}:${uri.path}`);
 
         if (!decoded) {
-            console.error('[JarContentProvider] decodeJarUri failed for:', uri.toString());
             return '// ERROR: could not decode JAR URI';
         }
-
-        console.log('[JarContentProvider] jarPath   =', decoded.jarPath);
-        console.log('[JarContentProvider] entryPath =', decoded.entryPath);
 
         try {
             const zip   = new AdmZip(decoded.jarPath);
             const entry = zip.getEntry(decoded.entryPath);
 
             if (!entry) {
-                console.error('[JarContentProvider] entry not found:', decoded.entryPath);
                 return `// ERROR: entry not found: ${decoded.entryPath}`;
             }
 
             return zip.readAsText(entry);
         } catch (e) {
-            console.error('[JarContentProvider] error:', e);
             return `// ERROR: ${e}`;
         }
     }
-/*
-    private findEntry(zip: AdmZip, entryPath: string): AdmZip.IZipEntry | undefined {
-        // Try exact match first (works on Linux)
-        const exact = zip.getEntry(entryPath);
-        if (exact) return exact;
-
-        // Case-insensitive fallback (needed on macOS)
-        const lower = entryPath.toLowerCase();
-        return zip.getEntries().find(e => e.entryName.toLowerCase() === lower);
-    }
-        */
 }

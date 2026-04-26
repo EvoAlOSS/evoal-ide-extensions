@@ -98,7 +98,7 @@ const JAR_SCHEME = 'evoal-jar';
 
 export function encodeJarUri(jarAbsPath: string, entryPath: string): string {
     console.log("[encodeJarUri] encoding ", entryPath, " in ", jarAbsPath);
-
+    /*
     const encodedJar   = encodeURIComponent(jarAbsPath);
     const encodedEntry = encodeURIComponent(entryPath);
     // '!' is NOT encoded by encodeURIComponent — safe separator
@@ -106,13 +106,18 @@ export function encodeJarUri(jarAbsPath: string, entryPath: string): string {
     console.log("[encodeJarUri]   --> ",  `${JAR_SCHEME}:/${encodedJar}!${encodedEntry}`);
 
     return `${JAR_SCHEME}:/${encodedJar}!${encodedEntry}`;
+    */
+
+    console.log("[encodeJarUri]   --> ",  `${JAR_SCHEME}:${jarAbsPath}!${entryPath}`);
+
+    return `${JAR_SCHEME}:${jarAbsPath}!${entryPath}`;
 } 
 
 export function decodeJarUri(raw: string): { jarPath: string; entryPath: string } | undefined {
     console.log("[decodeJarUri] Decoding URI ", raw);
 
-    const prefix = `${JAR_SCHEME}:/`;
-    if (!raw.startsWith(JAR_SCHEME + ":")) {
+    const prefix = `${JAR_SCHEME}:`;
+    if (!raw.startsWith(prefix)) {
         console.log("[decodeJarUri]   URI does not start with correct scheme");
         return undefined;
     }
@@ -123,6 +128,8 @@ export function decodeJarUri(raw: string): { jarPath: string; entryPath: string 
         console.log("[decodeJarUri]   Did not find ! in URI");
         return undefined;
     }
+
+    console.log("[decodeJarUri]   ", decodeURIComponent(rest.slice(0, sep)), decodeURIComponent(rest.slice(sep + 1)));
 
     return {
         jarPath:   decodeURIComponent(rest.slice(0, sep)),
@@ -292,6 +299,11 @@ export class EvoalWorkspaceManager extends DefaultWorkspaceManager {
             await this.indexDirectory(folderPath, 'WORKSPACE', 'workspace');
         }
         console.info("[EvoalWorkspaceManager] Rebuilding file index -- ", this.fileIndex.size);
+
+        console.log('[EvoalWorkspaceManager] jarContentCache keys:');
+for (const key of this.jarContentCache.keys()) {
+    console.log('  ', key);
+}
     }
 
     /**
@@ -768,6 +780,7 @@ export class EvoalWorkspaceManager extends DefaultWorkspaceManager {
         }
     }
 */
+/*
     private async loadNonWorkspaceDocument(
         file: ResolvedFile
     ): Promise<LangiumDocument | undefined> {
@@ -804,6 +817,19 @@ export class EvoalWorkspaceManager extends DefaultWorkspaceManager {
             console.log("[EvoalWorkspaceManager]     -> ", result);
 
             return result;
+        }
+
+        // SEARCH_PATH: real file on disk
+        return this.langiumDocuments.getOrCreateDocument(URI.parse(file.uri));
+    }
+*/
+    private async loadNonWorkspaceDocument(
+     file: ResolvedFile
+    ): Promise<LangiumDocument | undefined> {
+        console.log("[EvoalWorkspaceManager] Loading non-workspace document:", file.uri, "from", file.tier);
+
+        if (file.tier === 'JAR') {
+            return this.createJarDocument(file);
         }
 
         // SEARCH_PATH: real file on disk
