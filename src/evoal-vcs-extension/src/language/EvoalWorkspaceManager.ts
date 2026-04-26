@@ -5,6 +5,7 @@ import {
     LangiumDocumentFactory,
     stream,
     Stream,
+    TextDocument,
     URI,
     UriUtils,
     WorkspaceFolder,
@@ -87,30 +88,60 @@ export function qualifiedNameToRelativePath(qualifiedName: string, language: str
 // JAR virtual URI scheme
 // --------------------------------------------------------------------------
 
-/** URI scheme used for files that live inside a JAR archive. */
-const JAR_SCHEME = 'evoal-jar';
-
 /**
  * Encodes a JAR path + internal entry as a URI:
- *   evoal-jar://<jarPath>!<entryPath>
+ *   evoal-jar://<jarPath>!/<entryPath>
  *
  * The exclamation mark mirrors the convention used by Java/ZIP tools.
  */
-export function encodeJarUri(jarAbsPath: string, entryPath: string): string {
-    // Encode the jar path as the "host" portion, entry as "path"
-    const encoded = encodeURIComponent(jarAbsPath);
-    return `${JAR_SCHEME}://${encoded}!${entryPath}`;
-}
+const JAR_SCHEME = 'evoal-jar';
 
-export function decodeJarUri(uri: string): { jarPath: string; entryPath: string } | undefined {
-    if (!uri.startsWith(`${JAR_SCHEME}://`)) return undefined;
-    const rest = uri.slice(`${JAR_SCHEME}://`.length);
-    const sep = rest.indexOf('!');
-    if (sep === -1) return undefined;
+export function encodeJarUri(jarAbsPath: string, entryPath: string): string {
+    console.log("[encodeJarUri] encoding ", entryPath, " in ", jarAbsPath);
+
+    const encodedJar   = encodeURIComponent(jarAbsPath);
+    const encodedEntry = encodeURIComponent(entryPath);
+    // '!' is NOT encoded by encodeURIComponent — safe separator
+    
+    console.log("[encodeJarUri]   --> ",  `${JAR_SCHEME}:/${encodedJar}!${encodedEntry}`);
+
+    return `${JAR_SCHEME}:/${encodedJar}!${encodedEntry}`;
+} 
+
+export function decodeJarUri(raw: string): { jarPath: string; entryPath: string } | undefined {
+    console.log("[decodeJarUri] Decoding URI ", raw);
+
+    const prefix = `${JAR_SCHEME}:/`;
+    if (!raw.startsWith(JAR_SCHEME + ":")) {
+        console.log("[decodeJarUri]   URI does not start with correct scheme");
+        return undefined;
+    }
+
+    const rest = raw.slice(prefix.length); // "<encodedJar>!<encodedEntry>"
+    const sep  = rest.indexOf('!');
+    if (sep === -1) {
+        console.log("[decodeJarUri]   Did not find ! in URI");
+        return undefined;
+    }
+
     return {
         jarPath:   decodeURIComponent(rest.slice(0, sep)),
-        entryPath: rest.slice(sep + 1),
+        entryPath: decodeURIComponent(rest.slice(sep + 1)),
     };
+}
+
+/**
+ * Converts a JAR URI string to a Langium URI object.
+ * Only called when Langium actually needs a URI object.
+ * Uses URI.parse() on a string we know is valid.
+ */
+export function jarUriToLangiumUri(jarUri: string): URI {
+    // At this point the string is already well-formed:
+    // evoal-jar:/<encodedJar>!<encodedEntry>
+    // URI.parse() accepts this because:
+    // - no authority component
+    // - path starts with single '/' followed by '%2F' (not '//') 
+    return URI.parse(jarUri);
 }
 
 // --------------------------------------------------------------------------
@@ -209,24 +240,21 @@ export class EvoalWorkspaceManager extends DefaultWorkspaceManager {
      * Updates the stored configuration and triggers a full re-index so that
      * newly visible files become available immediately.
      */
-    async applyConfiguration(config: EvoalConfiguration): Promise<void> {
-        await this.initLock.runExclusive( async () => {
+      async applyConfiguration(config: EvoalConfiguration): Promise<void> {
+        await this.initLock.runExclusive(async () => {
             console.info("[EvoalWorkspaceManager]     Applying configuration: evoal.home=" + config.home + ", evoal.search-path=" + config.searchPath);
-
-            // copy configuration
+            
             this.config = config;
-
-            // clear cache
             this.jarContentCache.clear();
-
-            // rebuild the file index
+            
+            // Build the index once here
             await this.rebuildFileIndex();
-
-            // Force Langium to re-validate all open documents so that stale
-            // import errors are cleared / new ones appear.
+            
+            // reloadWorkspace uses the already-built fileIndex directly
+            // — it must NOT call rebuildFileIndex again
             await this.reloadWorkspace();
         });
-    }
+}
 
     // ------------------------------------------------------------------
     // File index
@@ -249,11 +277,13 @@ export class EvoalWorkspaceManager extends DefaultWorkspaceManager {
 
         // 1. JAR archives (lowest priority)
         await this.indexJarFiles();
+        console.info("[EvoalWorkspaceManager] Rebuilding file index -- ", this.fileIndex.size);
 
         // 2. Search-path directories
         for (const dir of this.config.searchPath) {
             await this.indexDirectory(dir, 'SEARCH_PATH', `search-path:${dir}`);
         }
+        console.info("[EvoalWorkspaceManager] Rebuilding file index -- ", this.fileIndex.size);
 
         // 3. Workspace folders are handled by the base class; we only need to
         //    record their entries here for duplicate detection.
@@ -261,6 +291,7 @@ export class EvoalWorkspaceManager extends DefaultWorkspaceManager {
             const folderPath = URI.parse(folder.uri).fsPath;
             await this.indexDirectory(folderPath, 'WORKSPACE', 'workspace');
         }
+        console.info("[EvoalWorkspaceManager] Rebuilding file index -- ", this.fileIndex.size);
     }
 
     /**
@@ -272,7 +303,7 @@ export class EvoalWorkspaceManager extends DefaultWorkspaceManager {
         tier:   FileTier,
         origin: string,
     ): Promise<void> {
-        console.log("[EvoalWorkspaceManager] Indexing directory ", dir)
+        console.log("[EvoalWorkspaceManager]   indexing directory ", dir)
         const knownExtensions = new Set(Object.values(LANGUAGE_TO_EXTENSION));
         try {
             await this.walkDir(dir, dir, tier, origin, knownExtensions);
@@ -342,7 +373,10 @@ export class EvoalWorkspaceManager extends DefaultWorkspaceManager {
         try {
             const entries = await fs.readdir(modulesDir);
             for (const e of entries) {
-                if (e.endsWith('.jar')) results.push(path.join(modulesDir, e));
+                if (e.endsWith('.jar')) {
+                    console.log
+                    results.push(path.join(modulesDir, e));
+                }
             }
         } catch { /* ignore */ }
 
@@ -366,33 +400,45 @@ export class EvoalWorkspaceManager extends DefaultWorkspaceManager {
      * Reads a single JAR (ZIP) file and adds all DSL entries to the index.
      */
     private async indexJar(jarPath: string): Promise<void> {
+        console.info("[EvoalWorkspaceManager]   indexing ", jarPath);
+
         const knownExtensions = new Set(Object.values(LANGUAGE_TO_EXTENSION));
         try {
-            // Dynamic import so that the rest of the file compiles even if
-            // adm-zip is not yet installed.
             const zip = new AdmZip(jarPath);
-
             for (const entry of zip.getEntries()) {
-                if (entry.isDirectory) {
-                    continue;
-                }
+                if (entry.isDirectory) continue;
 
-                const entryName = entry.entryName; // e.g. "com/example/foo.dl"
+                const entryName = entry.entryName;
                 const ext = entryName.split('.').pop() ?? '';
-                if (!knownExtensions.has(ext)) {
-                    continue;
-                }
-
-                const jarUri = encodeJarUri(jarPath, entryName);
-
-//                console.info("Adding '" + jarUri + "' to index");
+                if (!knownExtensions.has(ext)) continue;
 
                 const jarContent = zip.readAsText(entry);
+
+                // Keep the evoal-jar:// URI in the index for origin tracking,
+                // but also compute the synthetic file:// URI that Langium will use.
+                /*
+                const jarUri = encodeJarUri(jarPath, entryName);
+                const syntheticUri = `file:///evoal-jar-virtual/${entryName}`;
+
+                console.log("[EvoalWorkspaceManager]     registering file from jar: ", jarUri, syntheticUri)
+
+                // Cache under both URIs so lookups work either way
+                this.jarContentCache.set(jarUri, jarContent);
+                this.jarContentCache.set(syntheticUri, jarContent);
+
+                console.log("[EvoalWorkspaceManager]       adding to index: ", entryName, jarUri, jarPath)
                 this.addToIndex(entryName, {
-                    uri:    jarUri,
-                    tier:   'JAR',
-                    origin: `jar:${jarPath}`,
-                    // Cache content eagerly for JAR entries (they are already in memory)
+                    uri:     jarUri,        // stored for bookkeeping / diagnostics
+                    tier:    'JAR',
+                    origin:  `jar:${jarPath}`,
+                    content: jarContent,
+                });
+                */
+               const jarUri = encodeJarUri(jarPath, entryName); // raw string, no URI.from()
+                this.addToIndex(entryName, {
+                    uri:     jarUri,
+                    tier:    'JAR',
+                    origin:  `jar:${jarPath}`,
                     content: jarContent,
                 });
                 this.jarContentCache.set(jarUri, jarContent);
@@ -405,15 +451,16 @@ export class EvoalWorkspaceManager extends DefaultWorkspaceManager {
     private addToIndex(relativePath: string, file: ResolvedFile): void {
         const existing = this.fileIndex.get(relativePath) ?? [];
         existing.push(file);
-
-        console.log("[EvoAlWorkspaceManager] Adding file '" + relativePath + "' to index " + existing.map(e => e.uri).join(", "));
         this.fileIndex.set(relativePath, existing);
+
+        console.log("[EvoAlWorkspaceManager] Added file '" + relativePath + "' to index " + existing.length);
     }
 
     // ------------------------------------------------------------------
     // Langium workspace loading
     // ------------------------------------------------------------------
 
+    private isReloading = false;
     /**
      * Called by Langium when the workspace is (re-)initialised.
      * We add virtual documents for all files found in the index that are
@@ -423,19 +470,39 @@ export class EvoalWorkspaceManager extends DefaultWorkspaceManager {
         folders: WorkspaceFolder[],
         collector: (document: LangiumDocument) => void,
     ): Promise<void> {
-        console.log("[EvoalWorkspaceManager] Loading additional documents ... ");
-        folders.forEach(folder => console.log("[EvoalWorkspaceManager]   ", folder.name))
-//        this.folders = folders;  // use a proper typed field
+        console.log("[EvoalWorkspaceManager] Loading additional documents");
+
+        if (this.isReloading) {
+            console.info("[EvoalWorkspaceManager] loadAdditionalDocuments skipped during reload");
+            return;
+        }
 
         await this.rebuildFileIndex();
         await this.emitDuplicateDiagnostics();
 
+        console.log("[EvoalWorkspaceManager]   there are ", this.fileIndex.size, " entries in the index");
         for (const [, files] of this.fileIndex) {
-            const chosen = this.choosePriorityFile(files);
-            if (!chosen || chosen.tier === 'WORKSPACE') continue;
+            console.log("[EvoalWorkspaceManager]   indexed file is mapped to ", files.length);
 
-            const doc = await this.loadNonWorkspaceDocument(chosen);
-            if (doc) collector(doc);
+            const chosen = this.choosePriorityFile(files);
+            if(chosen)
+            console.log("[EvoalWorkspaceManager]   ", chosen?.uri, " from ", chosen?.tier);
+
+            if (!chosen || chosen.tier === 'WORKSPACE') {
+                continue;
+            }
+
+            console.log("[EvoalWorkspaceManager]   ", chosen.uri);
+
+            if (chosen.tier === 'JAR') {
+                const doc = this.createJarDocument(chosen);
+                if (doc) collector(doc);
+            } else {
+                const doc = await this.langiumDocuments.getOrCreateDocument(
+                    URI.parse(chosen.uri)
+                );
+                collector(doc);
+            }
         }
     }
 
@@ -585,53 +652,98 @@ export class EvoalWorkspaceManager extends DefaultWorkspaceManager {
 
     private async reloadWorkspace(): Promise<void> {
         console.info("[EvoalWorkspaceManager] Reloading workspace after config change");
-        
-        // Step 1: Collect URIs of all non-workspace documents currently loaded
-        const workspaceUris = new Set(
-            (this.folders ?? []).map(f => f.uri)
-        );
-        const previousNonWorkspaceDocs: URI[] = [];
-        for (const doc of this.langiumDocuments.all) {
-            const docUri = doc.uri.toString();
-            const isWorkspaceFile = [...workspaceUris].some(
-                wUri => docUri.startsWith(wUri)
+        this.isReloading = true;
+
+        try {
+            const workspaceUris = new Set((this.folders ?? []).map(f => f.uri));
+
+            // Step 1: collect previously loaded non-workspace docs
+            const previousNonWorkspaceDocs: URI[] = [];
+            for (const doc of this.langiumDocuments.all) {
+                const docUri = doc.uri.toString();
+                const isWorkspaceFile = [...workspaceUris].some(
+                    wUri => docUri.startsWith(wUri)
+                );
+                if (!isWorkspaceFile) {
+                    previousNonWorkspaceDocs.push(doc.uri);
+                }
+            }
+            console.info("[EvoalWorkspaceManager] Reloading workspace after config change -- Non-Workspace Docs ", previousNonWorkspaceDocs.length);
+
+            // Step 2: build new document sets — separate JAR from SEARCH_PATH
+            const newJarDocs: LangiumDocument[] = [];
+            const newSearchPathDocs: LangiumDocument[] = [];
+
+            for (const [, files] of this.fileIndex) {
+                const chosen = this.choosePriorityFile(files);
+                if (!chosen || chosen.tier === 'WORKSPACE') continue;
+
+                try {
+                    const doc = await this.loadNonWorkspaceDocument(chosen);
+                    if (!doc) continue;
+
+                    if (chosen.tier === 'JAR') {
+                        newJarDocs.push(doc);
+                    } else {
+                        newSearchPathDocs.push(doc);
+                    }
+                } catch (e) {
+                    console.warn(`[EvoalWorkspaceManager] Failed to load: ${chosen.uri}`, e);
+                }
+            }
+            console.info("[EvoalWorkspaceManager] Reloading workspace after config change -- New JAR Docs ", newJarDocs.length);
+            console.info("[EvoalWorkspaceManager] Reloading workspace after config change -- new SP Docs ", newSearchPathDocs.length);
+
+            // Step 3: register all new documents
+            const allNewDocs = [...newJarDocs, ...newSearchPathDocs];
+            for (const doc of allNewDocs) {
+                if (!this.langiumDocuments.hasDocument(doc.uri)) {
+                    this.langiumDocuments.addDocument(doc);
+                }
+            }
+            console.info("[EvoalWorkspaceManager] Reloading workspace after config change -- All new documents ", allNewDocs.length);
+
+            // Step 4: remove documents that are no longer present
+            const allNewUris = allNewDocs.map(d => d.uri);
+            const removedUris = previousNonWorkspaceDocs.filter(
+                uri => !allNewUris.some(n => n.toString() === uri.toString())
             );
-            if (!isWorkspaceFile) {
-                previousNonWorkspaceDocs.push(doc.uri);
+            if (removedUris.length > 0) {
+                await this.documentBuilder.update([], removedUris);
             }
-        }
+            console.info("[EvoalWorkspaceManager] Reloading workspace after config change -- All new URIs ", allNewUris.length);
 
-        // Step 2: Build the new set of documents from the updated fileIndex
-        const newDocs: LangiumDocument[] = [];
-        for (const [, files] of this.fileIndex) {
-            const chosen = this.choosePriorityFile(files);
-            if (!chosen || chosen.tier === 'WORKSPACE') continue;
-
-            try {
-                const doc = await this.loadNonWorkspaceDocument(chosen);
-                if (doc) newDocs.push(doc);
-            } catch (e) {
-                console.warn(`[EvoalWorkspaceManager] Failed to load document: ${chosen.uri}`, e);
+            // Step 5: build JAR documents directly — bypasses file re-read
+            // DocumentBuilder.build() uses the already-parsed content in the document
+            // object and does not call documentFactory.update()
+            if (newJarDocs.length > 0) {
+                await this.documentBuilder.build(newJarDocs, {});
             }
-        }
 
-        // Step 3: Register new documents in LangiumDocuments
-        for (const doc of newDocs) {
-            if (!this.langiumDocuments.hasDocument(doc.uri)) {
-                this.langiumDocuments.addDocument(doc);
+            // Step 6: build search-path documents via update() — these are real files
+            // so re-reading from disk is correct
+            if (newSearchPathDocs.length > 0) {
+                await this.documentBuilder.update(
+                    newSearchPathDocs.map(d => d.uri),
+                    []
+                );
             }
+
+            // Step 7: re-validate workspace documents that may depend on new symbols
+            const workspaceDocs = this.langiumDocuments.all
+                .filter(doc => [...workspaceUris].some(wUri => doc.uri.toString().startsWith(wUri)))
+                .toArray();
+            if (workspaceDocs.length > 0) {
+                await this.documentBuilder.update(
+                    workspaceDocs.map(d => d.uri),
+                    []
+                );
+            }
+        } finally {
+            this.isReloading = false;
         }
-
-        // Step 4: Tell the document builder:
-        //   - which URIs are new or changed (triggers full build pipeline)
-        //   - which URIs were removed (clears them from the index)
-        const newUris = newDocs.map(d => d.uri);
-        const removedUris = previousNonWorkspaceDocs.filter(
-            uri => !newUris.some(n => n.toString() === uri.toString())
-        );
-
-        await this.documentBuilder.update(newUris, removedUris);
     }
+
 
     /*
     private async removeNonWorkspaceDocuments(): Promise<void> {
@@ -655,39 +767,48 @@ export class EvoalWorkspaceManager extends DefaultWorkspaceManager {
             await this.documentBuilder.update([], toRemove);
         }
     }
-        */
-
+*/
     private async loadNonWorkspaceDocument(
         file: ResolvedFile
     ): Promise<LangiumDocument | undefined> {
-        const uri = URI.parse(file.uri);
+        console.log("[EvoalWorkspaceManager] Loading non-workspace document: ", file.uri, " from ", file.tier)
 
         if (file.tier === 'JAR') {
-            if (!file.content) return undefined;
-            // fromString creates a fully formed LangiumDocument from in-memory text
-            // without touching the filesystem
-            return this.documentFactory.fromString(file.content, uri);
+            if (!file.content) {
+                console.log("[EvoalWorkspaceManager]   document has content")
+                return undefined;
+            }
+
+            // Decode the JAR URI to get the internal entry path,
+            // e.g. "com/example/foo.dl"
+            const decoded = decodeJarUri(file.uri);
+            if (!decoded) {
+                console.log("[EvoalWorkspaceManager]   decoded URI ", decoded)
+                return undefined;
+            }
+
+            // Build a synthetic file:// URI that has the correct extension.
+            // The path is fake but must be syntactically valid and unique.
+            // We use a dedicated virtual root so it never collides with real files.
+            const syntheticPath = `/evoal-jar-virtual/${decoded.entryPath}`;
+            const syntheticUri = URI.parse(`file://${syntheticPath}`);
+
+            // Store the mapping so getJarContent() and Ctrl+Click can still
+            // find the original content by synthetic URI.
+            this.jarContentCache.set(syntheticUri.toString(), file.content);
+            console.log("[EvoalWorkspaceManager]   creating document from : ", syntheticUri);
+
+            // fromString with a file:// URI → service registry finds the
+            // language by extension → document is correctly parsed and indexed.
+            const result = this.documentFactory.fromString(file.content, syntheticUri);
+            console.log("[EvoalWorkspaceManager]     -> ", result);
+
+            return result;
         }
 
         // SEARCH_PATH: real file on disk
-        // getOrCreateDocument just creates/retrieves the document object —
-        // it does NOT build it yet; that happens in documentBuilder.update()
-        return this.langiumDocuments.getOrCreateDocument(uri);
+        return this.langiumDocuments.getOrCreateDocument(URI.parse(file.uri));
     }
-
-    /*
-    private extensionToLanguageId(ext: string): string | undefined {
-        const map: Record<string, string> = {
-            'dl':        'evoal-definition-language',
-            'ddl':       'evoal-data-description-language',
-            'ol':        'evoal-optimisation-language',
-            'generator': 'evoal-generator-language',
-            'mll':       'evoal-machine-learning-language',
-            'instance':  'evoal-instance-language',
-        };
-        return map[ext];
-    }
-        */
 
     /**
      * Determine whether the given folder entry shall be included while indexing the workspace.
@@ -711,7 +832,7 @@ export class EvoalWorkspaceManager extends DefaultWorkspaceManager {
         console.log("[EvoalWorkspaceManager] LoadingWorkspaceDocuments ...");
         await Promise.all(uris
             .map(async uri => {
-                console.log("[EvoalWorkspaceManager]   loading ", uri);
+                console.log("[EvoalWorkspaceManager]   loading ", uri.scheme + "://" + uri.path);
                 const document = await this.langiumDocuments.getOrCreateDocument(uri);
                 collector(document);
             }));
@@ -749,5 +870,59 @@ export class EvoalWorkspaceManager extends DefaultWorkspaceManager {
         await this.loadWorkspaceDocuments(uniqueUris, collector);
         this._ready.resolve();
         return documents;
+    }
+
+    private extensionToLanguageId(ext: string): string | undefined {
+        const map: Record<string, string> = {
+            'dl':        'evoal-definition-language',
+            'ddl':       'evoal-data-description-language',
+            'ol':        'evoal-optimisation-language',
+            'generator': 'evoal-generator-language',
+            'mll':       'evoal-machine-learning-language',
+            'instance':  'evoal-instance-language',
+        };
+        return map[ext];
+    }
+
+    /*
+    private createJarDocument(file: ResolvedFile): LangiumDocument | undefined {
+        if (!file.content) return undefined;
+
+        const decoded = decodeJarUri(file.uri);
+        if (!decoded) return undefined;
+
+        const syntheticUri = URI.parse(`file:///evoal-jar-virtual/${decoded.entryPath}`);
+        this.jarContentCache.set(syntheticUri.toString(), file.content);
+
+        // fromString creates the document with content already set.
+        // We must never pass this URI to documentBuilder.update() afterwards.
+        return this.documentFactory.fromString(file.content, syntheticUri);
+    }
+        */
+    private createJarDocument(file: ResolvedFile): LangiumDocument | undefined {
+        if (!file.content) return undefined;
+
+        const decoded = decodeJarUri(file.uri);
+        if (!decoded) {
+            console.warn('[createJarDocument] failed to decode:', file.uri);
+            return undefined;
+        }
+
+        const ext    = decoded.entryPath.split('.').pop() ?? '';
+        const langId = this.extensionToLanguageId(ext);
+        if (!langId) return undefined;
+
+        // Convert to Langium URI only here — string is already valid
+        const uri = jarUriToLangiumUri(file.uri);
+
+        this.jarContentCache.set(file.uri, file.content);
+
+        const textDoc = TextDocument.create(
+            file.uri,
+            langId,
+            0,
+            file.content
+        );
+        return this.documentFactory.fromTextDocument(textDoc, uri);
     }
 }
