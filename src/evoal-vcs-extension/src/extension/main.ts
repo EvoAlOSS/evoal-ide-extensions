@@ -9,7 +9,7 @@ import { ReadRun } from '../visualisation/read-run.js';
 import { Run } from '../model/run.js';
 import { Dashboard } from '../visualisation/dashboard.js';
 import AdmZip from 'adm-zip';
-import { decodeJarUri } from '../language/EvoalWorkspaceManager.js';
+import { decodeJarUri, extensionToLanguageId } from '../language/EvoalWorkspaceManager.js';
 
 let client: LanguageClient;
 
@@ -51,7 +51,14 @@ function startLanguageClient(context: vscode.ExtensionContext): LanguageClient {
             { scheme: 'file', language: 'evoal-optimisation-language' },
             { scheme: 'file', language: 'evoal-generator-language' },
             { scheme: 'file', language: 'evoal-machine-learning-language' },
-            { scheme: 'file', language: 'evoal-instance-language' }
+            { scheme: 'file', language: 'evoal-instance-language' },
+            // JAR-Dateien ebenfalls beim LSP registrieren
+            { scheme: 'evoal-jar', language: 'evoal-definition-language' },
+            { scheme: 'evoal-jar', language: 'evoal-data-description-language' },
+            { scheme: 'evoal-jar', language: 'evoal-optimisation-language' },
+            { scheme: 'evoal-jar', language: 'evoal-generator-language' },
+            { scheme: 'evoal-jar', language: 'evoal-machine-learning-language' },
+            { scheme: 'evoal-jar', language: 'evoal-instance-language' },
         ],
         // Send the current evoal configuration to the server on startup.
         // The server also listens for didChangeConfiguration, so runtime
@@ -298,6 +305,21 @@ export function registerJarContentProvider(
             provider
         )
     );
+
+    context.subscriptions.push(
+    vscode.workspace.onDidOpenTextDocument(async doc => {
+        if (doc.uri.scheme !== 'evoal-jar') return;
+
+        // Sprache explizit setzen damit Syntaxhighlighting und LSP greifen
+        const ext    = doc.uri.path.split('.').pop() ?? '';
+        const langId = extensionToLanguageId(ext);
+        if (!langId) return;
+
+        // Dokument beim Language Client anmelden
+        // Der Client sendet dann textDocument/didOpen an den Server
+        await vscode.languages.setTextDocumentLanguage(doc, langId);
+    })
+);
 }
 
 class JarTextDocumentContentProvider

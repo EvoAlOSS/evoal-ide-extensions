@@ -84,6 +84,19 @@ export function qualifiedNameToRelativePath(qualifiedName: string, language: str
     return qualifiedName.split('.').join(path.sep) + '.' + ext;
 }
 
+export function extensionToLanguageId(ext: string): string | undefined {
+    const map: Record<string, string> = {
+        'dl':        'evoal-definition-language',
+        'ddl':       'evoal-data-description-language',
+        'ol':        'evoal-optimisation-language',
+        'generator': 'evoal-generator-language',
+        'mll':       'evoal-machine-learning-language',
+        'instance':  'evoal-instance-language',
+    };
+    return map[ext];
+}
+
+
 // --------------------------------------------------------------------------
 // JAR virtual URI scheme
 // --------------------------------------------------------------------------
@@ -98,42 +111,27 @@ const JAR_SCHEME = 'evoal-jar';
 
 export function encodeJarUri(jarAbsPath: string, entryPath: string): string {
     console.log("[encodeJarUri] encoding ", entryPath, " in ", jarAbsPath);
-    /*
-    const encodedJar   = encodeURIComponent(jarAbsPath);
-    const encodedEntry = encodeURIComponent(entryPath);
-    // '!' is NOT encoded by encodeURIComponent — safe separator
-    
-    console.log("[encodeJarUri]   --> ",  `${JAR_SCHEME}:/${encodedJar}!${encodedEntry}`);
-
-    return `${JAR_SCHEME}:/${encodedJar}!${encodedEntry}`;
-    */
-
-    console.log("[encodeJarUri]   --> ",  `${JAR_SCHEME}:${jarAbsPath}!${entryPath}`);
-
-    return `${JAR_SCHEME}:${jarAbsPath}!${entryPath}`;
-} 
+    const result = `${JAR_SCHEME}:${jarAbsPath}!${entryPath}`;
+    console.log("[encodeJarUri]   --> ", result);
+    return result;
+}
 
 export function decodeJarUri(raw: string): { jarPath: string; entryPath: string } | undefined {
     console.log("[decodeJarUri] Decoding URI ", raw);
-
     const prefix = `${JAR_SCHEME}:`;
     if (!raw.startsWith(prefix)) {
         console.log("[decodeJarUri]   URI does not start with correct scheme");
         return undefined;
     }
-
-    const rest = raw.slice(prefix.length); // "<encodedJar>!<encodedEntry>"
+    const rest = raw.slice(prefix.length);
     const sep  = rest.indexOf('!');
     if (sep === -1) {
         console.log("[decodeJarUri]   Did not find ! in URI");
         return undefined;
     }
-
-    console.log("[decodeJarUri]   ", decodeURIComponent(rest.slice(0, sep)), decodeURIComponent(rest.slice(sep + 1)));
-
     return {
-        jarPath:   decodeURIComponent(rest.slice(0, sep)),
-        entryPath: decodeURIComponent(rest.slice(sep + 1)),
+        jarPath:   rest.slice(0, sep),   // kein decodeURIComponent nötig
+        entryPath: rest.slice(sep + 1),  // kein decodeURIComponent nötig
     };
 }
 
@@ -898,18 +896,6 @@ for (const key of this.jarContentCache.keys()) {
         return documents;
     }
 
-    private extensionToLanguageId(ext: string): string | undefined {
-        const map: Record<string, string> = {
-            'dl':        'evoal-definition-language',
-            'ddl':       'evoal-data-description-language',
-            'ol':        'evoal-optimisation-language',
-            'generator': 'evoal-generator-language',
-            'mll':       'evoal-machine-learning-language',
-            'instance':  'evoal-instance-language',
-        };
-        return map[ext];
-    }
-
     /*
     private createJarDocument(file: ResolvedFile): LangiumDocument | undefined {
         if (!file.content) return undefined;
@@ -935,7 +921,7 @@ for (const key of this.jarContentCache.keys()) {
         }
 
         const ext    = decoded.entryPath.split('.').pop() ?? '';
-        const langId = this.extensionToLanguageId(ext);
+        const langId = extensionToLanguageId(ext);
         if (!langId) return undefined;
 
         // Convert to Langium URI only here — string is already valid
