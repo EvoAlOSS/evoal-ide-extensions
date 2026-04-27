@@ -1,28 +1,74 @@
-import { type ValidationChecks } from 'langium';
-import { type EvoalDSLsAstType } from './generated/ast.js';
+import { ValidationAcceptor, type ValidationChecks } from 'langium';
+import { AttributeDefinition, ClassDefinition, EnumDefinition, Import, Instance, type EvoalDSLsAstType } from './generated/ast.js';
 import type { EvoalDSLsServices } from './evoal-dsls-module.js';
+import { EvoalWorkspaceManager } from './EvoalWorkspaceManager.js';
 
 /**
  * Register custom validation checks.
  */
 export function registerValidationChecks(services: EvoalDSLsServices) {
-    const registry = services.validation.ValidationRegistry;
-    //const validator = services.validation.EvoalDSLsValidator;
+    const registry  = services.validation.ValidationRegistry;
+    const validator = services.validation.EvoalDSLsValidator;
+
     const checks: ValidationChecks<EvoalDSLsAstType> = {
-        //Instance : validator.checkInstanceAttributeDefinitions,
-        //Attribute: validator.checkAttributeType
-    };
-    registry.register(checks);
+            ClassDefinition: [
+                validator.checkNoCyclicInheritance.bind(validator),
+                validator.checkNoDuplicateAttributes.bind(validator),
+            ],
+            EnumDefinition: [
+                validator.checkNoDuplicateEnumLiterals.bind(validator),
+            ],
+            AttributeDefinition: [
+                validator.checkOptionalAttributeConsistency.bind(validator),
+            ],
+            Import: [
+                validator.checkImportExists.bind(validator),
+            ],
+            Instance: [
+                validator.checkNoAbstractInstantiation.bind(validator),
+                validator.checkAllRequiredAttributesSet.bind(validator),
+            ],
+            ProblemInstance: [
+                validator.checkNoAbstractInstantiation.bind(validator),
+                validator.checkAllRequiredAttributesSet.bind(validator),
+            ],
+            AlgorithmInstance: [
+                validator.checkNoAbstractInstantiation.bind(validator),
+                validator.checkAllRequiredAttributesSet.bind(validator),
+            ],
+            ConstantDefinition: [
+            //    validator.checkConstantTypeConsistency.bind(validator),
+            ],
+        };
+
+    registry.register(checks, validator);
 }
 
 /**
  * Implementation of custom validations.
  */
 export class EvoalDSLValidator {
+    constructor(private readonly services: EvoalDSLsServices) {}
+
+    checkImportExists(
+        imp:    Import,
+        accept: ValidationAcceptor
+    ): void {
+        const resolved = (
+            this.services.shared.workspace.WorkspaceManager as EvoalWorkspaceManager
+        ).resolveImport(imp.language, imp.importedNamespace);
+
+        if (!resolved) {
+            accept('error',
+                `Cannot resolve import '${imp.importedNamespace}' of language '${imp.language}'.`,
+                { node: imp, property: 'importedNamespace' }
+            );
+        }
+    }
+
     /**
      * Checks if an abstract ClassDefinition is instantiated.
      */
-    /*
     checkNoAbstractInstantiation(
         instance: Instance,
         accept:   ValidationAcceptor
@@ -36,7 +82,159 @@ export class EvoalDSLValidator {
             );
         }
     }
-*/
+
+    /**
+     * Test for cyclic inheritance of types.
+     */
+    checkNoCyclicInheritance(
+        classDef: ClassDefinition,
+        accept:   ValidationAcceptor
+    ): void {
+        const visited = new Set<ClassDefinition>();
+        let current: ClassDefinition | undefined = classDef.superType?.ref as ClassDefinition | undefined;
+
+        while (current) {
+            if (visited.has(current)) {
+                accept('error',
+                    `Cyclic inheritance detected in type '${classDef.name}'.`,
+                    { node: classDef, property: 'superType' }
+                );
+                return;
+            }
+
+            if (current === classDef) {
+                accept('error',
+                    `Type '${classDef.name}' cannot extend itself.`,
+                    { node: classDef, property: 'superType' }
+                );
+                return;
+            }
+
+            visited.add(current);
+            current = current.superType?.ref as ClassDefinition | undefined;
+        }
+    }
+
+     /**
+      * Check for duplicated attribute names.
+      */
+    checkNoDuplicateAttributes(
+        classDef: ClassDefinition,
+        accept:   ValidationAcceptor
+    ): void {
+        const seen = new Map<string, AttributeDefinition>();
+
+        this.getAllAttributes(classDef.superType?.ref)
+            .filter(attr => attr.name)
+            .forEach(attr => seen.set(attr.name || "<unknown>", attr))
+
+        // check attributes
+        for (const attr of classDef.attributes) {
+            if (!attr.name) {
+                continue;
+            }
+
+            if (seen.has(attr.name)) {
+                accept('error',
+                    `Duplicate attribute '${attr.name}' — already defined in hierarchy.`,
+                    { node: attr, property: 'name' }
+                );
+            } else {
+                seen.set(attr.name, attr);
+            }
+        }
+    }
+
+    /**
+     * Check that thre are no duplicated enum literals
+     */
+    checkNoDuplicateEnumLiterals(
+        enumDef: EnumDefinition,
+        accept:  ValidationAcceptor
+    ): void {
+        const seen = new Set<string>();
+        for (const literal of enumDef.literals) {
+            if (!literal.name) {
+                continue;
+            }
+
+            if (seen.has(literal.name)) {
+                accept('error',
+                    `Duplicate enum literal '${literal.name}'.`,
+                    { node: literal, property: 'name' }
+                );
+            }
+            seen.add(literal.name);
+        }
+    }
+
+    /**
+     * Check if optional attribute has an initial value. Tihs is not forbidden, but strange.
+     */
+    checkOptionalAttributeConsistency(
+        attr:   AttributeDefinition,
+        accept: ValidationAcceptor
+    ): void {
+        if (attr.optional && attr.initialisation) {
+            accept('warning',
+                `Attribute '${attr.name}' is optional but has an initialisation — the initialisation will be used if no value is provided.`,
+                { node: attr, property: 'optional' }
+            );
+        }
+    }
+
+    /**
+     * Check if all required attributes have a value (might also be a default value)
+     */
+    checkAllRequiredAttributesSet(
+        instance: Instance,
+        accept:   ValidationAcceptor
+    ): void {
+        const definition = instance.definition?.ref;
+        if (!definition) {
+            return;
+        }
+
+        // collect all attributes
+        const allAttrs = this.getAllAttributes(definition);
+        const setAttrs = new Set(
+            instance.attributes
+                .map(a => a.definition?.ref)
+                .filter(attr => attr !== undefined)
+        );
+
+        console.log("Checking if all required attributes are set (" + instance.definition.ref?.name + "):")
+        allAttrs.forEach(a => console.log("  existing attribute ", a.name))
+        setAttrs.forEach(a => console.log("  setting attribute ", a.name))
+
+        allAttrs
+            .filter(attr => !attr.optional)
+            .filter(attr => attr.initialisation === undefined)
+            .filter(attr => !setAttrs.has(attr))
+            .forEach(attr => accept('error',
+                    `Required attribute '${attr.name}' is not set in instance of '${definition.name}'.`,
+                    { node: instance, property: 'attributes' }
+            ));
+    }
+
+    /**
+     * Retrieves all attributes of a ClassDefinition
+     */
+    private getAllAttributes(classDef: ClassDefinition | undefined): AttributeDefinition[] {
+        const result:  AttributeDefinition[] = [];
+        const visited = new Set<ClassDefinition>();
+
+        while(classDef !== undefined && !visited.has(classDef)) {
+            // mark current class definition as visited
+            visited.add(classDef);
+
+            // append attributes
+            result.push(...classDef.attributes);
+            classDef = classDef.superType?.ref;
+        }
+
+        return result;
+    }
 }
 
 

@@ -20,7 +20,7 @@ import { EvoalNameProvider } from './EvoalNameProvider.js';
  */
 export type EvoalDSLsAddedServices = {
     validation: {
-        EvoalDSLsValidator: EvoalDSLValidator
+        EvoalDSLsValidator : EvoalDSLValidator
     }
 
 }
@@ -38,7 +38,7 @@ export type EvoalDSLsServices = LangiumServices & EvoalDSLsAddedServices
  */
 export const EvoalDSLsModule: Module<EvoalDSLsServices, PartialLangiumServices & EvoalDSLsAddedServices> = {
     validation: {
-        EvoalDSLsValidator: () => new EvoalDSLValidator()
+        EvoalDSLsValidator: (services) => new EvoalDSLValidator(services)
     },
     parser: {
         ValueConverter: () => new EvoalValueConverter()
