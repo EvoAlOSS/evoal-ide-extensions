@@ -72,7 +72,7 @@
         "npm": "10.2.4"
     },
     "engines": {
-        "vscode": "^1.67.0",
+        "vscode": "^1.116.0",
         "node": ">=18.0.0"
     },
     "contributes": {
