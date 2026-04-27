@@ -76,7 +76,8 @@ function startLanguageClient(context: vscode.ExtensionContext): LanguageClient {
     );
 
     client.start()
-    .then(async () => pushConfigurationToServer());
+        .then(() => pushConfigurationToServer())
+        .catch(err => console.error('[EvoAl] Failed to start language client:', err));
 
     // Re-push whenever the user changes an evoal.* setting.
     context.subscriptions.push(
@@ -119,11 +120,13 @@ function pushConfigurationToServer(): void {
 
     console.log("Sending configuration to evoal-language-server: evoal.home=" + settings.settings.evoal.home + ", search-path=" + settings.settings.evoal['search-path']);
 
-    client.sendNotification('workspace/didChangeConfiguration', settings);
+    client
+        .sendNotification('workspace/didChangeConfiguration', settings)
+        .catch(err => console.error('[EvoAl] Failed to send configuration change to server:', err));
 }
 
 export function activateOtherExtension(context: vscode.ExtensionContext) {
-    console.log('Congratulations, your extension "evoal" is now active!');
+    console.log('[EvoAl] Congratulations, your extension "evoal" is now active!');
 
     const scriptBuilder: ScriptBuilder = new ScriptBuilder(context);
     const outputChannel: vscode.OutputChannel = vscode.window.createOutputChannel("EvoAL Output");
@@ -167,7 +170,8 @@ export function activateOtherExtension(context: vscode.ExtensionContext) {
         scriptBuilder.showEvoAlHomeError();
         const filePath: string | undefined = uri?.fsPath || vscode.window.activeTextEditor?.document.fileName;
         if (!context.workspaceState.get('surrogateFolder')) {
-            setSurrogateFolder(context, uri);
+            setSurrogateFolder(context, uri)
+                .catch(err => console.log("[Evoal] Failed to set surrogate folder.", err));
         }
         const script: string = scriptBuilder.buildSurrogateScript(filePath);
         const env: any = scriptBuilder.getEnv();
@@ -181,7 +185,8 @@ export function activateOtherExtension(context: vscode.ExtensionContext) {
     });
 
     let setSurrogateFolderCommand = vscode.commands.registerCommand('evoal.setSurrogateFolder', (resource?: vscode.Uri) => {
-        setSurrogateFolder(context, resource);
+        setSurrogateFolder(context, resource)
+                .catch(err => console.log("[Evoal] Failed to set surrogate folder.", err));
     });
 
     const runStatusBarItem: vscode.StatusBarItem = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 100);

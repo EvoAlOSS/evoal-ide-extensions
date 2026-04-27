@@ -140,7 +140,10 @@ export function createEvoalDSLsServices(context: DefaultSharedModuleContext): {
     registerValidationChecks(Instance);
 
     if (!context.connection) {
-        shared.workspace.ConfigurationProvider.initialized({});
+        shared.workspace
+              .ConfigurationProvider
+              .initialized({})
+              .catch(err => console.error("[Evoal] Failed to mark workspace as initialized", err));
     }
 
     return { shared, EvoalBaseLanguage, Optimisation, MachineLearning, DataDescription, Definition, Generator, Instance };
