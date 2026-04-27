@@ -66,7 +66,7 @@ export class EvoalScopeProvider extends DefaultScopeProvider {
         const document = AstUtils.getDocument(context.container);
         const model = document.parseResult.value;
 
-        console.info("[EvoalScopeProvider] Calculating scope of " + context.property + " in " + document.uri)
+        console.debug("[EvoalScopeProvider] Calculating scope of " + context.property + " in " + document.uri)
 /*
         if (!isModule(model)) {
             return EMPTY_SCOPE
@@ -361,7 +361,7 @@ export class EvoalScopeProvider extends DefaultScopeProvider {
                     continue;
                 }
 
-                console.log("[EvoalScopeProvider]       checking ",  desc.name)
+                //console.debug("[EvoalScopeProvider]       checking ",  desc.name)
                 const descFqn = desc.name;
                 if (descFqn === fqn || descFqn.startsWith(fqn + '.')) {
                     const unqualified = descFqn.slice(fqn.length).replace(/^\./, '');
@@ -369,7 +369,7 @@ export class EvoalScopeProvider extends DefaultScopeProvider {
                     if (!unqualified) {
                         continue;
                     }
-                    console.log("[EvoalScopeProvider] Creating description for ", unqualified)
+                    //console.debug("[EvoalScopeProvider] Creating description for ", unqualified)
                     aliasDescriptions.push(
                         this.descriptions.createDescription(desc.node, unqualified)
                     );

@@ -8,7 +8,7 @@ import { EvoalDSLsGeneratedSharedModule,
     MachineLearningLanguageGeneratedModule,
     GeneratorLanguageGeneratedModule,
 InstanceLanguageGeneratedModule } from './generated/module.js';
-import { EvoalDSLsValidator, registerValidationChecks } from './evoal-dsls-validator.js';
+import { EvoalDSLValidator, registerValidationChecks } from './evoal-dsls-validator.js';
 import { EvoalValueConverter } from './EvoalValueConverter.js';
 import { EvoalWorkspaceManager } from './EvoalWorkspaceManager.js';
 import { EvoalScopeComputation } from './EvoalScopeComputation.js';
@@ -20,7 +20,7 @@ import { EvoalNameProvider } from './EvoalNameProvider.js';
  */
 export type EvoalDSLsAddedServices = {
     validation: {
-        EvoalDSLsValidator: EvoalDSLsValidator
+        EvoalDSLsValidator: EvoalDSLValidator
     }
 
 }
@@ -38,7 +38,7 @@ export type EvoalDSLsServices = LangiumServices & EvoalDSLsAddedServices
  */
 export const EvoalDSLsModule: Module<EvoalDSLsServices, PartialLangiumServices & EvoalDSLsAddedServices> = {
     validation: {
-        EvoalDSLsValidator: () => new EvoalDSLsValidator()
+        EvoalDSLsValidator: () => new EvoalDSLValidator()
     },
     parser: {
         ValueConverter: () => new EvoalValueConverter()
@@ -75,12 +75,12 @@ export const EvoalSharedModule: Module<EvoalSharedServices, DeepPartial<EvoalSha
 export function createEvoalDSLsServices(context: DefaultSharedModuleContext): {
     shared: LangiumSharedServices,
     EvoalBaseLanguage: EvoalDSLsServices,
-    Optimisation: EvoalDSLsServices,
-    MachineLearning: EvoalDSLsServices,
-    DataDescription: EvoalDSLsServices,
-    Definition: EvoalDSLsServices,
-    Generator: EvoalDSLsServices,
-    Instance: EvoalDSLsServices
+    OptimisationLanguage: EvoalDSLsServices,
+    MachineLearningLanguage: EvoalDSLsServices,
+    DataDescriptionLanguage: EvoalDSLsServices,
+    DefinitionLanguage: EvoalDSLsServices,
+    GeneratorLanguage: EvoalDSLsServices,
+    InstanceLanguage: EvoalDSLsServices
 } {
     const shared = inject(
         createDefaultSharedModule(context),
@@ -93,51 +93,51 @@ export function createEvoalDSLsServices(context: DefaultSharedModuleContext): {
         BaseLanguageGeneratedModule,
         EvoalDSLsModule
     );
-    const Optimisation = inject(
+    const OptimisationLanguage = inject(
         createDefaultModule({ shared }),
         OptimisationLanguageGeneratedModule,
         EvoalDSLsModule
     );
-    const MachineLearning = inject(
+    const MachineLearningLanguage = inject(
         createDefaultModule({ shared }),
         MachineLearningLanguageGeneratedModule,
         EvoalDSLsModule
     );
-    const DataDescription = inject(
+    const DataDescriptionLanguage = inject(
         createDefaultModule({ shared }),
         DataDescriptionLanguageGeneratedModule,
         EvoalDSLsModule
     );
-    const Definition = inject(
+    const DefinitionLanguage = inject(
         createDefaultModule({ shared }),
         DefinitionLanguageGeneratedModule,
         EvoalDSLsModule
     );
-    const Generator = inject(
+    const GeneratorLanguage = inject(
         createDefaultModule({ shared }),
         GeneratorLanguageGeneratedModule,
         EvoalDSLsModule
     );
-    const Instance = inject(
+    const InstanceLanguage = inject(
         createDefaultModule({ shared }),
         InstanceLanguageGeneratedModule,
         EvoalDSLsModule
     );
 
     shared.ServiceRegistry.register(EvoalBaseLanguage);
-    shared.ServiceRegistry.register(Optimisation);
-    shared.ServiceRegistry.register(MachineLearning);
-    shared.ServiceRegistry.register(DataDescription);
-    shared.ServiceRegistry.register(Definition);
-    shared.ServiceRegistry.register(Generator);
-    shared.ServiceRegistry.register(Instance);
+    shared.ServiceRegistry.register(OptimisationLanguage);
+    shared.ServiceRegistry.register(MachineLearningLanguage);
+    shared.ServiceRegistry.register(DataDescriptionLanguage);
+    shared.ServiceRegistry.register(DefinitionLanguage);
+    shared.ServiceRegistry.register(GeneratorLanguage);
+    shared.ServiceRegistry.register(InstanceLanguage);
     registerValidationChecks(EvoalBaseLanguage);
-    registerValidationChecks(Optimisation);
-    registerValidationChecks(MachineLearning);
-    registerValidationChecks(DataDescription);
-    registerValidationChecks(Definition);
-    registerValidationChecks(Generator);
-    registerValidationChecks(Instance);
+    registerValidationChecks(OptimisationLanguage);
+    registerValidationChecks(MachineLearningLanguage);
+    registerValidationChecks(DataDescriptionLanguage);
+    registerValidationChecks(DefinitionLanguage);
+    registerValidationChecks(GeneratorLanguage);
+    registerValidationChecks(InstanceLanguage);
 
     if (!context.connection) {
         shared.workspace
@@ -146,6 +146,6 @@ export function createEvoalDSLsServices(context: DefaultSharedModuleContext): {
               .catch(err => console.error("[Evoal] Failed to mark workspace as initialized", err));
     }
 
-    return { shared, EvoalBaseLanguage, Optimisation, MachineLearning, DataDescription, Definition, Generator, Instance };
+    return { shared, EvoalBaseLanguage, OptimisationLanguage, MachineLearningLanguage, DataDescriptionLanguage, DefinitionLanguage, GeneratorLanguage, InstanceLanguage };
 }
 

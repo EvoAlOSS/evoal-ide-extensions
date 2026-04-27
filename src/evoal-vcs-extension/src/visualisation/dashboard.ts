@@ -192,7 +192,7 @@ export class Dashboard {
         console.log("updating panel...");
 		const webview = this._panel.webview;
         this._updateDash(webview, run)
-            .catch(err => "[EvoalDashboard] Failed to update dash", err);
+            .catch(err => console.log("[EvoalDashboard] Failed to update dash", err));
 	}
 
 	private async _updateDash(webview: vscode.Webview, run:Run|undefined) {

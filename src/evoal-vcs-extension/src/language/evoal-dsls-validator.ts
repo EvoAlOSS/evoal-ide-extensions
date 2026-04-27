@@ -1,14 +1,5 @@
-import { type Reference, type ValidationAcceptor, type ValidationChecks } from 'langium';
-import { isAddOrSubtractExpression, isAndExpression, isBooleanLiteral, isCall, isComparisonExpression, 
-    isInstance, isIntegerLiteral, isList, isMultiplyDivideModuloExpression, 
-    isNotExpression, isOrExpression, isParantheses, isPowerOfExpression, isRealLiteral, 
-    isSelfReference, isStringLiteral, isUnaryAddOrSubtractExpression, 
-    isXorExpression, type Attribute, type AttributeDefinition, 
-    type EvoalDSLsAstType, type Instance,  
-    ClassDefinition,
-    DefinitionReference,
-    isTypeDefinitionReference,
-    isDataType} from './generated/ast.js';
+import { type ValidationChecks } from 'langium';
+import { type EvoalDSLsAstType } from './generated/ast.js';
 import type { EvoalDSLsServices } from './evoal-dsls-module.js';
 
 /**
@@ -27,8 +18,29 @@ export function registerValidationChecks(services: EvoalDSLsServices) {
 /**
  * Implementation of custom validations.
  */
-export class EvoalDSLsValidator {
+export class EvoalDSLValidator {
+    /**
+     * Checks if an abstract ClassDefinition is instantiated.
+     */
+    /*
+    checkNoAbstractInstantiation(
+        instance: Instance,
+        accept:   ValidationAcceptor
+    ): void {
+        const definition = instance.definition?.ref;
 
+        if (definition && definition.abstract) {
+            accept('error',
+                `Cannot instantiate abstract type '${definition.name}'.`,
+                { node: instance, property: 'definition' }
+            );
+        }
+    }
+*/
+}
+
+
+/*
     //TODO type checking for attributes values (instance type safety, integer, string, etc)
     checkAttributeType(attr: Attribute, accept: ValidationAcceptor): void {
         const def = attr.definition?.ref;
@@ -58,7 +70,7 @@ export class EvoalDSLsValidator {
                     `Expected instance of ${exp_instance_name} but found ${act_instance_type.definition.$nodeDescription?.name}`,
                     { node: attr, property: 'value' }
                 );
-            }*/ //TODO unbreak this. Need to get instance out.
+            }* / //TODO unbreak this. Need to get instance out.
         }
     }
 
@@ -171,5 +183,4 @@ export class EvoalDSLsValidator {
         collect(typeDef);
         return result;
     }
-
-}
+*/
