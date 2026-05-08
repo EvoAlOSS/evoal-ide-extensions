@@ -8,12 +8,13 @@ import { EvoalDSLsGeneratedSharedModule,
     MachineLearningLanguageGeneratedModule,
     GeneratorLanguageGeneratedModule,
 InstanceLanguageGeneratedModule } from './generated/module.js';
-import { EvoalDSLValidator, registerValidationChecks } from './evoal-dsls-validator.js';
+import { ConstraintValidator, EvoalDSLValidator, registerValidationChecks } from './evoal-dsls-validator.js';
 import { EvoalValueConverter } from './EvoalValueConverter.js';
 import { EvoalWorkspaceManager } from './EvoalWorkspaceManager.js';
 import { EvoalScopeComputation } from './EvoalScopeComputation.js';
 import { EvoalScopeProvider } from './EvoalScopeProvider.js';
 import { EvoalNameProvider } from './EvoalNameProvider.js';
+import { LowerBoundaryValidator } from '../constraints/BoundaryConstraints.js';
 
 /**
  * Declaration of custom services - add your own service classes here.
@@ -22,7 +23,6 @@ export type EvoalDSLsAddedServices = {
     validation: {
         EvoalDSLsValidator : EvoalDSLValidator
     }
-
 }
 
 /**
@@ -145,6 +145,8 @@ export function createEvoalDSLsServices(context: DefaultSharedModuleContext): {
               .initialized({})
               .catch(err => console.error("[Evoal] Failed to mark workspace as initialized", err));
     }
+
+    ConstraintValidator.validators.set(LowerBoundaryValidator.FQN, LowerBoundaryValidator);
 
     return { shared, EvoalBaseLanguage, OptimisationLanguage, MachineLearningLanguage, DataDescriptionLanguage, DefinitionLanguage, GeneratorLanguage, InstanceLanguage };
 }

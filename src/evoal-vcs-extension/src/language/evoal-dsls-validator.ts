@@ -4,6 +4,30 @@ import type { EvoalDSLsServices } from './evoal-dsls-module.js';
 import { EvoalWorkspaceManager } from './EvoalWorkspaceManager.js';
 
 /**
+ * Base class for constraint validators.
+ * 
+ * A constraint validator supports
+ */
+export abstract class ConstraintValidator {
+    static validators = new Map<string, new () => ConstraintValidator>();
+
+    /**
+     * Initializes the validator with the constraint instance found in the DSL file.
+     * 
+     * @param config the validator configuration.
+     */
+    public abstract init(config : Instance) : void;
+
+    /**
+     * Validates 
+     * @param instance 
+     * @param accept 
+     */
+    public abstract validate(instance: Instance, accept: ValidationAcceptor) : void;
+}
+
+
+/**
  * Register custom validation checks.
  */
 export function registerValidationChecks(services: EvoalDSLsServices) {
@@ -42,6 +66,9 @@ export function registerValidationChecks(services: EvoalDSLsServices) {
         };
 
     registry.register(checks, validator);
+
+    console.log("[EvoalValidator] Validators")
+    ConstraintValidator.validators.forEach(v => console.log("[EvoalValidator]   ", new v))
 }
 
 /**
@@ -203,10 +230,6 @@ export class EvoalDSLValidator {
                 .filter(attr => attr !== undefined)
         );
 
-        console.log("Checking if all required attributes are set (" + instance.definition.ref?.name + "):")
-        allAttrs.forEach(a => console.log("  existing attribute ", a.name))
-        setAttrs.forEach(a => console.log("  setting attribute ", a.name))
-
         allAttrs
             .filter(attr => !attr.optional)
             .filter(attr => attr.initialisation === undefined)
@@ -359,26 +382,4 @@ export class EvoalDSLValidator {
         }
     }
 
-    getAllAttributes(typeDef: ClassDefinition): AttributeDefinition[] {
-        const result: AttributeDefinition[] = [];
-        const visited = new Set<ClassDefinition>();
-    
-        function collect(current: ClassDefinition | undefined) {
-            if (!current || visited.has(current)) return;
-            visited.add(current);
-            //console.log(current.$type);
-    
-            if (Array.isArray(current.attributes)) {
-                result.push(...current.attributes);
-            } else {
-                //console.log("attributes are not an array");
-                //console.log(current.$type);
-            }
-    
-            collect(current.superType?.ref);
-        }
-    
-        collect(typeDef);
-        return result;
-    }
 */
