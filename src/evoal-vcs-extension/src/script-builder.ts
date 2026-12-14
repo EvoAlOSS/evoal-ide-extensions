@@ -2,131 +2,179 @@ import * as vscode from 'vscode';
 import * as fs from 'fs';
 import * as path from 'path';
 
+/**
+ * Builds the shell command lines that start EvoAl for the run commands.
+ *
+ * The extension is bundled by esbuild into `out/extension/main.cjs`, so all
+ * package-relative files (run script, argument definitions) are resolved from
+ * `__dirname/../..`, the extension's root folder.
+ */
+const EXTENSION_ROOT: string = path.resolve(__dirname, '..', '..');
+const SCRIPT_PATH: string = path.join(EXTENSION_ROOT, 'bland_script.sh');
+const ARGS_PATH: string = path.join(EXTENSION_ROOT, 'evoal_args.json');
+
 export class ScriptBuilder {
     private evoalHome: string | undefined;
     private logging_level: string | undefined;
-    private num_iterations:Number|undefined;
-    private env:any= { ...process.env };
-    private evoal_args:any;
-    private context:vscode.ExtensionContext;
-  
-    constructor(context:vscode.ExtensionContext) {
-        this.loadConfiguration();
-        this.evoal_args = this.loadEvoAlArgs();
+    private num_iterations: number | undefined;
+    private search_path_setting: string[] = [];
+    private env: any = { ...process.env };
+    private evoal_args: any;
+    private context: vscode.ExtensionContext;
+
+    constructor(context: vscode.ExtensionContext) {
         this.context = context;
+        this.evoal_args = this.loadEvoAlArgs();
+        this.loadConfiguration();
     }
 
-    public getEnv():any {
+    public getEnv(): any {
         return this.env;
     }
-  
-    public buildRunScript(filePath:string|undefined): string {
-        if (!filePath) {
-            vscode.window.showErrorMessage("No file selected to run.");
+
+    public buildRunScript(filePath: string | undefined): string {
+        if (!this.checkPreconditions(filePath)) {
             return "";
         }
-        var path = require('path');
-		const fileDir:string = path.dirname(filePath); 
-        const fileEnding:string = path.extname(filePath).slice(1);
-        const script = this.generateRunScript(filePath, fileDir, fileEnding);
-        return script;
-    }
 
-    public buildEvalScript(filePath:string|undefined): string {
-        if (!filePath) {
-            vscode.window.showErrorMessage("No file selected to run.");
-            return "";
-        }
-        var path = require('path');
-		const fileDir:string = path.dirname(filePath); 
-        const logging = this.evoal_args.CORE.LOGGING + this.logging_level;
-        const script_path = path.resolve(__dirname, '../bland_script.sh');
-        const eval_main:string = this.evoal_args.CORE.MAIN + this.evoal_args.OPT.EVAL.MAIN;
-        const iterations:string = this.evoal_args.OPT.EVAL.ITERATIONS+this.num_iterations;
-        const data_file:string = this.evoal_args.MLL.DATA + (this.context.workspaceState.get<string>('dataFile')??"")
-        const opt_file:string = this.evoal_args.OPT.CONFIG + filePath;
-        const output_folder:string = this.evoal_args.OPT.OUTPUT + "output";
-        //TODO with surrogate? + SEARCH PATH + ADD EVAL #s! + TARGET!
-        return `"${script_path}" "${fileDir}" "${eval_main}" "${opt_file}" "${data_file}" "${iterations}" "${output_folder}" "${logging}"`;
-    }
+        const fileDir: string = path.dirname(filePath!);
+        const fileEnding: string = path.extname(filePath!).slice(1);
+        const args = this.evoal_args;
 
-    public buildSurrogateScript(filePath:string|undefined): string {
-        if (!filePath) {
-            vscode.window.showErrorMessage("No file selected to run.");
-            return "";
-        }
-        var path = require('path');
-		const fileDir:string = path.dirname(filePath); 
-        const logging = this.evoal_args.CORE.LOGGING + this.logging_level;
-        const script_path = path.resolve(__dirname, '../bland_script.sh');
-        const opt_main:string = this.evoal_args.CORE.MAIN + this.evoal_args.OPT.MAIN;
-        const opt_file:string = this.evoal_args.OPT.CONFIG + filePath;
-        const data_file:string = this.evoal_args.MLL.DATA + (this.context.workspaceState.get<string>('dataFile')??"")
-        const output_folder:string = this.evoal_args.OPT.OUTPUT + "output";
-        let search_paths : string[] = [];
-        search_paths.push(fileDir+"/");
-        const pretrained_model:string = this.evoal_args.MLL.PRETRAINED + (this.context.workspaceState.get<string>('psonFile')??"");
-        const mll_config:string = this.evoal_args.MLL.CONFIG + (this.context.workspaceState.get<string>('mllFile')??"");
-        const search_path = this.evoal_args.CORE.SEARCH_PATH + search_paths.join(path.delimiter);
-        return `"${script_path}"  "${fileDir}" "${opt_main}" "${search_path}" "${opt_file}" "${data_file}" "${pretrained_model}" "${mll_config}" "${output_folder}" "${logging}"`;
-    }
-
-    private generateRunScript(filePath:string, fileDir:string, fileEnding:string):string {
-        const logging = this.evoal_args.CORE.LOGGING + this.logging_level;
-        const script_path = path.resolve(__dirname, '../../bland_script.sh');
-        //TODO SEARCH PATH
-        let search_paths : string[] = [];
-        let search_path:any;
-        search_paths.push(fileDir+"/"); 
         switch (fileEnding) {
             case "ol":
-                const opt_main:string = this.evoal_args.CORE.MAIN + this.evoal_args.OPT.MAIN;
-                const opt_file:string = this.evoal_args.OPT.CONFIG + filePath;
-                const output_folder:string = this.evoal_args.OPT.OUTPUT + "output";
-                const data_file:string = this.evoal_args.MLL.DATA + (this.context.workspaceState.get<string>('dataFile')??"")
-                search_path = this.evoal_args.CORE.SEARCH_PATH + search_paths.join(path.delimiter);
-                return `"${script_path}" "${fileDir}" "${opt_main}" "${opt_file}" "${data_file}" "${output_folder}" "${logging}" "${search_path}"`;
+                return this.toCommandLine(fileDir, [
+                    args.CORE.MAIN + args.OPT.MAIN,
+                    args.OPT.CONFIG + filePath,
+                    this.optional(args.MLL.DATA, this.workspaceValue('dataFile')),
+                    args.OPT.OUTPUT + "output",
+                ]);
             case "mll":
-                const mll_main:string = this.evoal_args.CORE.MAIN + this.evoal_args.MLL.MAIN;
-                const mll_file:string = this.evoal_args.MLL.CONFIG + filePath;
-                search_path = this.evoal_args.CORE.SEARCH_PATH + search_paths.join(path.delimiter);
-                return `"${script_path}" "${fileDir}" "${mll_main}" "${mll_file}" "${logging}" "${search_path}"`;
+                return this.toCommandLine(fileDir, [
+                    args.CORE.MAIN + args.MLL.MAIN,
+                    args.MLL.CONFIG + filePath,
+                ]);
             case "generator":
-                const gen_main:string = this.evoal_args.CORE.MAIN + this.evoal_args.GENERATOR.MAIN;
-                const gen_file:string = this.evoal_args.GENERATOR.CONFIG + filePath;
-                search_path = this.evoal_args.CORE.SEARCH_PATH + search_paths.join(path.delimiter);
-                return `"${script_path}" "${fileDir}" "${gen_main}" "${gen_file}" "${logging}" "${search_path}"`;
+                return this.toCommandLine(fileDir, [
+                    args.CORE.MAIN + args.GENERATOR.MAIN,
+                    args.GENERATOR.CONFIG + filePath,
+                ]);
             default:
+                vscode.window.showErrorMessage(`EvoAl cannot run files of type '.${fileEnding}'.`);
                 return "";
         }
     }
 
-    public loadConfiguration() {
-        const config:vscode.WorkspaceConfiguration = vscode.workspace.getConfiguration('evoal');
-        this.evoalHome = config.get<string>('home');
-        this.env.EVOAL_HOME = this.evoalHome;
-        this.logging_level = config.get<string>('logging');
-        const debug:boolean|undefined = config.get<boolean>('debug');
-        this.num_iterations = config.get<Number>('evaluations');
-        if (debug) {
-            this.env.EVOAL_DEBUG = 'true';
-        } else {
-            delete this.env.EVOAL_DEBUG; 
+    public buildEvalScript(filePath: string | undefined): string {
+        if (!this.checkPreconditions(filePath)) {
+            return "";
         }
+
+        const fileDir: string = path.dirname(filePath!);
+        const args = this.evoal_args;
+        //TODO: target points file (args.OPT.EVAL['TARGET-FILE'])
+        return this.toCommandLine(fileDir, [
+            args.CORE.MAIN + args.OPT.EVAL.MAIN,
+            args.OPT.CONFIG + filePath,
+            this.optional(args.MLL.DATA, this.workspaceValue('dataFile')),
+            args.OPT.EVAL.ITERATIONS + (this.num_iterations ?? 10),
+            args.OPT.OUTPUT + "output",
+        ]);
     }
 
-    private loadEvoAlArgs():any  {
-        if (!this.evoalHome || this.evoalHome=="") {
-            return;
-        } 
-        const jsonPath = path.resolve(__dirname, '../../evoal_args.json');
-        const fileContents = fs.readFileSync(jsonPath, 'utf-8');
-        return JSON.parse(fileContents);
+    public buildSurrogateScript(filePath: string | undefined): string {
+        if (!this.checkPreconditions(filePath)) {
+            return "";
+        }
+
+        const fileDir: string = path.dirname(filePath!);
+        const args = this.evoal_args;
+        return this.toCommandLine(fileDir, [
+            args.CORE.MAIN + args.OPT.MAIN,
+            args.OPT.CONFIG + filePath,
+            this.optional(args.MLL.DATA, this.workspaceValue('dataFile')),
+            this.optional(args.MLL.PRETRAINED, this.workspaceValue('psonFile')),
+            this.optional(args.MLL.CONFIG, this.workspaceValue('mllFile')),
+            args.OPT.OUTPUT + "output",
+        ]);
+    }
+
+    public loadConfiguration() {
+        const config: vscode.WorkspaceConfiguration = vscode.workspace.getConfiguration('evoal');
+        this.evoalHome = config.get<string>('home');
+        if (this.evoalHome) {
+            this.env.EVOAL_HOME = this.evoalHome;
+        } else {
+            delete this.env.EVOAL_HOME;
+        }
+        this.logging_level = config.get<string>('logging');
+        this.num_iterations = config.get<number>('evaluations');
+        this.search_path_setting = config.get<string[]>('search-path') ?? [];
+        if (config.get<boolean>('debug')) {
+            this.env.EVOAL_DEBUG = 'true';
+        } else {
+            delete this.env.EVOAL_DEBUG;
+        }
     }
 
     public showEvoAlHomeError() {
         if (!this.evoalHome || this.evoalHome == "") {
             vscode.window.showErrorMessage('Path to EvoAl Home is not set. Please configure the EvoAl Home path in your settings.');
         }
+    }
+
+    private checkPreconditions(filePath: string | undefined): boolean {
+        if (!filePath) {
+            vscode.window.showErrorMessage("No file selected to run.");
+            return false;
+        }
+        if (!this.evoalHome) {
+            // the caller already reports the missing home via showEvoAlHomeError
+            return false;
+        }
+        return true;
+    }
+
+    /**
+     * Assembles the command line: the run script, the execution folder, the
+     * application-specific arguments, then the common logging and search-path arguments.
+     * Undefined arguments are skipped.
+     */
+    private toCommandLine(fileDir: string, specific: (string | undefined)[]): string {
+        const args = this.evoal_args;
+        const all: (string | undefined)[] = [
+            ...specific,
+            this.optional(args.CORE.LOGGING, this.logging_level),
+            args.CORE.SEARCH_PATH + this.searchPath(fileDir),
+        ];
+
+        return [SCRIPT_PATH, fileDir, ...all.filter((a): a is string => !!a)]
+            .map(a => this.quote(a))
+            .join(' ');
+    }
+
+    /** The folder of the executed file followed by the user's configured search path. */
+    private searchPath(fileDir: string): string {
+        const folders = [fileDir, ...this.search_path_setting]
+            .filter(f => f && f.trim() !== '')
+            .map(f => f.startsWith('~') ? path.join(process.env.HOME ?? '', f.slice(1)) : f);
+        return [...new Set(folders)].join(path.delimiter);
+    }
+
+    /** Returns `prefix + value`, or undefined if the value is not set. */
+    private optional(prefix: string, value: string | undefined): string | undefined {
+        return value ? prefix + value : undefined;
+    }
+
+    private workspaceValue(key: string): string | undefined {
+        return this.context.workspaceState.get<string>(key);
+    }
+
+    private quote(arg: string): string {
+        return `"${arg.replace(/(["\\$`])/g, '\\$1')}"`;
+    }
+
+    private loadEvoAlArgs(): any {
+        return JSON.parse(fs.readFileSync(ARGS_PATH, 'utf-8'));
     }
 }

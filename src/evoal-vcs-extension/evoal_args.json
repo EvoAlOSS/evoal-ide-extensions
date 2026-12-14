@@ -21,7 +21,7 @@
     "MAIN": "surrogate-training"
   },
   "GENERATOR": {
-    "CONFIG": "-Bgenerator:configuration-file=",
-    "MAIN": "data-generator"
+    "CONFIG": "-Bpipeline:configuration-file=",
+    "MAIN": "de.evoal.pipeline.pipeline-runner"
   }
 }

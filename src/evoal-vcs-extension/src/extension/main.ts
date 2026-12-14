@@ -137,6 +137,9 @@ export function activateOtherExtension(context: vscode.ExtensionContext) {
         const extension: string = filePath.split('.').pop() ?? '';
         console.log("extension IN RUN SCRIPT: ", extension);
         const script: string = scriptBuilder.buildRunScript(filePath);
+        if (!script) {
+            return;
+        }
         const env: any = scriptBuilder.getEnv();
 
         exec(script, {env}, (error, stdout, stderr) => {
@@ -156,6 +159,9 @@ export function activateOtherExtension(context: vscode.ExtensionContext) {
         scriptBuilder.showEvoAlHomeError();
         const filePath: string | undefined = uri?.fsPath || vscode.window.activeTextEditor?.document.fileName;
         const script: string = scriptBuilder.buildEvalScript(filePath);
+        if (!script) {
+            return;
+        }
         const env: any = scriptBuilder.getEnv();
         exec(script, {env}, (error, stdout, stderr) => {
             if (error) {
@@ -174,6 +180,9 @@ export function activateOtherExtension(context: vscode.ExtensionContext) {
                 .catch(err => console.log("[Evoal] Failed to set surrogate folder.", err));
         }
         const script: string = scriptBuilder.buildSurrogateScript(filePath);
+        if (!script) {
+            return;
+        }
         const env: any = scriptBuilder.getEnv();
         exec(script, {env}, (error, stdout, stderr) => {
             if (error) {
@@ -204,7 +213,8 @@ export function activateOtherExtension(context: vscode.ExtensionContext) {
             event.affectsConfiguration('evoal.home') ||
             event.affectsConfiguration('evoal.logging') ||
             event.affectsConfiguration('evoal.debug') ||
-            event.affectsConfiguration('evoal.evaluations')
+            event.affectsConfiguration('evoal.evaluations') ||
+            event.affectsConfiguration('evoal.search-path')
         ) {
             scriptBuilder.loadConfiguration();
         }
