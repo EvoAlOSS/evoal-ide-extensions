@@ -1,5 +1,5 @@
-# use docker image with node.js:22 https://hub.docker.com/_/node
-image: node:22
+# Debian with Node.js 24, https://hub.docker.com/_/node
+image: node:24-bookworm
 
 # cache all .npm dependencies
 cache:
@@ -16,13 +16,27 @@ stages:
 before_script:
   - node -v
 
+# The tests without VS Code and the test in VS Code 1.116, the oldest supported version, which
+#   test/vscode/run.ts downloads. VS Code needs the libraries and a screen, which xvfb provides.
+test-extension:
+  stage: test
+  script:
+    - apt-get update -qq
+    - apt-get install -y -qq --no-install-recommends xvfb xauth libasound2 libgbm1 libgtk-3-0 libnss3 libsecret-1-0 libxkbfile1
+    - cd src/evoal-vcs-extension/
+    - npm ci --cache "${CI_PROJECT_DIR}/.npm" --prefer-offline
+    - npm run build
+    - npm test
+    - xvfb-run -a npm run test:vscode
+
+# Every pipeline has its own version of the extension, 0.9.<number of the pipeline>, without a
+#   commit and without a tag.
 package-vsix:
   stage: deploy
   script:
     - cd src/evoal-vcs-extension/
-    - npm install --cache "${CI_PROJECT_DIR}/.npm" --prefer-offline -g @vscode/vsce
     - npm ci --cache "${CI_PROJECT_DIR}/.npm" --prefer-offline
-    - vsce package
+    - npx vsce package "0.9.${CI_PIPELINE_IID}" --no-git-tag-version --no-update-package-json
   artifacts:
     paths:
       - "src/evoal-vcs-extension/*.vsix"

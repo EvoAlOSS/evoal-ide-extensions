@@ -1,6 +1,6 @@
 {
     "name": "evoal-dsl",
-    "version": "2026.4.1",
+    "version": "0.9.0",
     "displayName": "EvoAl",
     "description": "Extension that allows a simple usage of EvoAl from within VSCode.",
     "categories": [
@@ -18,39 +18,36 @@
     "scripts": {
         "build": "tsc -p tsconfig.json && node esbuild.mjs",
         "watch": "concurrently -n tsc,esbuild -c blue,yellow \"tsc -p tsconfig.json --watch\" \"node esbuild.mjs --watch\"",
-        "lint": "eslint src",
-        "vscode:prepublish": "npm run build && npm run lint",
-        "test": "vitest run"
+        "lint": "eslint src test",
+        "test": "vitest run --dir test",
+        "test:vscode": "node test/vscode/run.ts",
+        "vscode:prepublish": "npm run build && npm run lint"
     },
     "dependencies": {
         "@evoal/language": "2027.4.0-dev.3416",
         "@evoal/language-node": "2027.4.0-dev.3416",
-        "@vscode/vsce": "^3.9.1",
         "langium": "4.5.0",
         "simple-statistics": "^7.8.9",
         "vscode-languageclient": "~12.0.0"
     },
     "devDependencies": {
-        "@types/mocha": "^10.0.10",
         "@types/node": "^25.6.0",
         "@types/vscode": "~1.116.0",
+        "@types/yazl": "~3.3.1",
         "@typescript-eslint/eslint-plugin": "~8.58.2",
         "@typescript-eslint/parser": "~8.58.2",
-        "@vscode/test-cli": "^0.0.12",
         "@vscode/test-electron": "^2.5.2",
+        "@vscode/vsce": "4.1.1",
         "concurrently": "~9.2.1",
         "esbuild": "^0.28.0",
         "eslint": "~10.2.1",
         "typescript": "~6.0.3",
-        "vitest": "^4.1.4"
-    },
-    "volta": {
-        "node": "18.19.1",
-        "npm": "10.2.4"
+        "vitest": "^4.1.4",
+        "yazl": "~3.3.1"
     },
     "engines": {
         "vscode": "^1.116.0",
-        "node": ">=18.0.0"
+        "node": ">=24"
     },
     "contributes": {
         "languages": [
