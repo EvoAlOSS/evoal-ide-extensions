@@ -4,14 +4,14 @@
     "version": "2.0.0",
     "tasks": [
         {
-            "label": "Build evoal-base-language",
-            "command": "npm run langium:generate && npm run build",
+            "label": "Build the extension",
+            "command": "npm run build",
             "type": "shell",
             "group": {
                 "kind": "build",
                 "isDefault": true
             },
-            "detail": "Langium: Generate grammar and build the evoal-base-language language",
+            "detail": "Checks the types, copies the TextMate grammars and bundles the extension and the language server",
             "icon": {
                 "color": "terminal.ansiGreen",
                 "id": "server-process"

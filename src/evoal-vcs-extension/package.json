@@ -2,7 +2,7 @@
     "name": "evoal-dsl",
     "version": "0.9.0",
     "displayName": "EvoAl",
-    "description": "Extension that allows a simple usage of EvoAl from within VSCode.",
+    "description": "Editor for the languages of EvoAl and commands that run EvoAl. Needs EvoAl 2027.4.0 or later.",
     "categories": [
         "Data Science",
         "Programming Languages"

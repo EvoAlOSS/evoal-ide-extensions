@@ -1,13 +1,10 @@
-.vscode/**
-.vscode-test/**
-.gitignore
-langium-quickstart.md
-src/**
-.yarnrc
-vsc-extension-quickstart.md
-**/tsconfig.json
-**/eslint.config.mjs
-**/*.map
-**/*.ts
-**/.vscode-test.*
-node_modules/
+# the package has only the files that the extension uses
+**
+!assets/**
+!out/**/*.cjs
+!out/licenses/**
+!syntaxes/**
+!bland_script.sh
+!evoal_args.json
+!language-configuration.json
+!LICENSE.md

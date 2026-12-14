@@ -1,5 +1,5 @@
 //@ts-check
-import { cpSync } from 'node:fs';
+import { cpSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as esbuild from 'esbuild';
@@ -51,12 +51,43 @@ const ctx = await esbuild.context({
     platform: 'node',
     sourcemap: !minify,
     minify,
+    metafile: true,
     plugins
 });
 
 if (watch) {
     await ctx.watch();
 } else {
-    await ctx.rebuild();
+    const { metafile } = await ctx.rebuild();
     ctx.dispose();
+    writeLicences(Object.keys(metafile.inputs));
+}
+
+/**
+ * Writes the licence and notice texts of each npm package in the bundles to `out/licenses`, as core
+ * does for its language server. EvoAl's own packages have the licence of the extension.
+ *
+ * @param {string[]} inputs The paths of the bundled files.
+ * @throws Error If a package has no licence file.
+ */
+function writeLicences(inputs) {
+    const packageFolder = /^.*node_modules\/(@[^/]+\/)?[^/]+/;
+    const folders = new Set(inputs.flatMap(input => packageFolder.exec(input)?.[0] ?? []));
+    rmSync('out/licenses', { recursive: true, force: true });
+    for (const folder of folders) {
+        const { name, version, license } = JSON.parse(readFileSync(join(folder, 'package.json'), 'utf-8'));
+        if (name.startsWith('@evoal/')) {
+            continue;
+        }
+
+        const files = readdirSync(folder).filter(file => /^(licen[cs]e|copying|notice|thirdpartynotices)([.-].*)?$/i.test(file));
+        if (files.length === 0) {
+            throw new Error(`The package ${name} ${version} has no licence file.`);
+        }
+
+        const texts = files.map(file => readFileSync(join(folder, file), 'utf-8').trim());
+        const target = join('out/licenses', `${name}-${version}.txt`);
+        mkdirSync(dirname(target), { recursive: true });
+        writeFileSync(target, [`Package: ${name}\nVersion: ${version}\nLicence: ${license}`, ...texts].join('\n\n') + '\n');
+    }
 }
