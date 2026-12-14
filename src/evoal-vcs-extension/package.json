@@ -111,19 +111,10 @@
             {
                 "command": "evoal.setSurrogateFolder",
                 "title": "Set Surrogate Folder"
-            },
-            {
-                "command": "evoal.search-path.select-folder",
-                "title": "Select folder"
             }
         ],
         "menus": {
             "explorer/context": [
-                {
-                    "command": "evoal.search-path.select-folder",
-                    "when": "true",
-                    "title": "Select folders"
-                },
                 {
                     "command": "evoal.runAlg",
                     "when": "resourceLangId == evoal-optimisation-language || resourceLangId == evoal-machine-learning-language || resourceLangId == evoal-generator-language",
@@ -136,7 +127,7 @@
                 },
                 {
                     "command": "evoal.runWithSurrogate",
-                    "when": "resourceLangId == evoal-machine-learning-language",
+                    "when": "resourceLangId == evoal-optimisation-language",
                     "group": "navigation"
                 },
                 {

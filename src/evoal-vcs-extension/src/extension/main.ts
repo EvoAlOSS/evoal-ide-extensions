@@ -1,13 +1,11 @@
-import { EvoalFileSystemProvider } from '@evoal/language-node';
+import { EvoalFileSystemProvider, SETTINGS, searchPathSettingsOf } from '@evoal/language-node';
 import { URI } from 'langium';
 import * as vscode from 'vscode';
 import * as path from 'node:path';
 import { LanguageClient, State, TransportKind, type LanguageClientOptions, type ServerOptions } from 'vscode-languageclient/node';
-import { exec } from 'child_process';
-import { ScriptBuilder } from '../script-builder.js';
+import { startRun } from '../run-process.js';
+import { ScriptBuilder, type RunCommand } from '../script-builder.js';
 import * as fs from 'fs';
-import { ReadRun } from '../visualisation/read-run.js';
-import { Run } from '../model/run.js';
 import { Dashboard } from '../visualisation/dashboard.js';
 
 /** The languages of EvoAl, which the language server handles. */
@@ -92,76 +90,26 @@ async function stopLanguageClient(): Promise<void> {
     await client?.dispose().catch(() => undefined);
 }
 
-export function activateOtherExtension(context: vscode.ExtensionContext) {
-    console.log('[EvoAl] Congratulations, your extension "evoal" is now active!');
-
-    const scriptBuilder: ScriptBuilder = new ScriptBuilder(context);
+function activateOtherExtension(context: vscode.ExtensionContext): void {
     const outputChannel: vscode.OutputChannel = vscode.window.createOutputChannel("EvoAL Output");
 
-    const run: vscode.Disposable = vscode.commands.registerCommand('evoal.runAlg', async (uri?: vscode.Uri) => {
-        scriptBuilder.showEvoAlHomeError();
-        const filePath: string = (uri?.fsPath || vscode.window.activeTextEditor?.document.fileName) ?? '';
-        const extension: string = filePath.split('.').pop() ?? '';
-        console.log("extension IN RUN SCRIPT: ", extension);
-        const script: string = scriptBuilder.buildRunScript(filePath);
-        if (!script) {
-            return;
-        }
-        const env: any = scriptBuilder.getEnv();
+    const run: vscode.Disposable = vscode.commands.registerCommand('evoal.runAlg', (uri?: vscode.Uri) =>
+        runFile(context, outputChannel, uri, (builder, filePath) => builder.buildRunScript(filePath)));
 
-        exec(script, {env}, (error, stdout, stderr) => {
-            if (error) {
-                outputChannel.appendLine(`Output:\n${stderr}`);
-                return;
-            }
-            outputChannel.appendLine(`Output:\n${stdout}`);
-        });
+    const runEvaluation: vscode.Disposable = vscode.commands.registerCommand('evoal.runEval', (uri?: vscode.Uri) =>
+        runFile(context, outputChannel, uri, (builder, filePath) => builder.buildEvalScript(filePath)));
 
-        const readRun: ReadRun = new ReadRun();
-        let r: Run = await readRun.readRun(extension);
-        Dashboard.createOrShow(context.extensionUri, r);
-    });
-
-    const runEvaluation: vscode.Disposable = vscode.commands.registerCommand('evoal.runEval', (uri?: vscode.Uri) => {
-        scriptBuilder.showEvoAlHomeError();
-        const filePath: string | undefined = uri?.fsPath || vscode.window.activeTextEditor?.document.fileName;
-        const script: string = scriptBuilder.buildEvalScript(filePath);
-        if (!script) {
-            return;
-        }
-        const env: any = scriptBuilder.getEnv();
-        exec(script, {env}, (error, stdout, stderr) => {
-            if (error) {
-                outputChannel.appendLine(`Output:\n${stderr}`);
-                return;
-            }
-            outputChannel.appendLine(`Output:\n${stdout}`);
-        });
-    });
-
-    const runWithSurrogate: vscode.Disposable = vscode.commands.registerCommand('evoal.runWithSurrogate', (uri?: vscode.Uri) => {
-        scriptBuilder.showEvoAlHomeError();
-        const filePath: string | undefined = uri?.fsPath || vscode.window.activeTextEditor?.document.fileName;
+    const runWithSurrogate: vscode.Disposable = vscode.commands.registerCommand('evoal.runWithSurrogate', async (uri?: vscode.Uri) => {
         if (!context.workspaceState.get('surrogateFolder')) {
-            setSurrogateFolder(context, uri)
-                .catch(err => console.log("[Evoal] Failed to set surrogate folder.", err));
+            await setSurrogateFolder(context);
         }
-        const script: string = scriptBuilder.buildSurrogateScript(filePath);
-        if (!script) {
-            return;
+        if (context.workspaceState.get('surrogateFolder')) {
+            await runFile(context, outputChannel, uri, (builder, filePath) => builder.buildSurrogateScript(filePath));
         }
-        const env: any = scriptBuilder.getEnv();
-        exec(script, {env}, (error, stdout, stderr) => {
-            if (error) {
-                outputChannel.appendLine(`Output:\n${stderr}`);
-                return;
-            }
-            outputChannel.appendLine(`Output:\n${stdout}`);
-        });
     });
 
-    let setSurrogateFolderCommand = vscode.commands.registerCommand('evoal.setSurrogateFolder', (resource?: vscode.Uri) => {
-        setSurrogateFolder(context, resource)
+    const setSurrogateFolderCommand = vscode.commands.registerCommand('evoal.setSurrogateFolder', () => {
+        setSurrogateFolder(context)
                 .catch(err => console.log("[Evoal] Failed to set surrogate folder.", err));
     });
 
@@ -175,18 +123,6 @@ export function activateOtherExtension(context: vscode.ExtensionContext) {
     context.subscriptions.push(runWithSurrogate);
     context.subscriptions.push(setSurrogateFolderCommand);
 
-    vscode.workspace.onDidChangeConfiguration((event) => {
-        if (
-            event.affectsConfiguration('evoal.home') ||
-            event.affectsConfiguration('evoal.logging') ||
-            event.affectsConfiguration('evoal.debug') ||
-            event.affectsConfiguration('evoal.evaluations') ||
-            event.affectsConfiguration('evoal.search-path')
-        ) {
-            scriptBuilder.loadConfiguration();
-        }
-    });
-
     if (vscode.window.registerWebviewPanelSerializer) {
         vscode.window.registerWebviewPanelSerializer(Dashboard.viewType, {
             async deserializeWebviewPanel(webviewPanel: vscode.WebviewPanel, state: unknown) {
@@ -196,6 +132,55 @@ export function activateOtherExtension(context: vscode.ExtensionContext) {
             }
         });
     }
+}
+
+/**
+ * Runs a file with the settings that it has now, and shows the output in the output channel.
+ *
+ * @param uri The file of the context menu, without it the file of the active editor.
+ * @param build Builds the call of EvoAl, or `undefined` if EvoAl cannot run the file.
+ */
+async function runFile(context: vscode.ExtensionContext,
+                       outputChannel: vscode.OutputChannel,
+                       uri: vscode.Uri | undefined,
+                       build: (builder: ScriptBuilder, filePath: string) => RunCommand | undefined): Promise<void> {
+    const file = uri ?? vscode.window.activeTextEditor?.document.uri;
+    if (file?.scheme !== 'file') {
+        vscode.window.showErrorMessage('No file selected to run.');
+        return;
+    }
+
+    // the settings as the language server reads them
+    const config = vscode.workspace.getConfiguration(undefined, file);
+    const problems: string[] = [];
+    const searchPath = searchPathSettingsOf(SETTINGS.map(setting => config.get(setting)), problem => problems.push(problem));
+    if (searchPath.home === undefined) {
+        vscode.window.showErrorMessage(problems[0] ?? 'Path to EvoAl Home is not set. Please configure the EvoAl Home path in your settings.');
+        return;
+    }
+
+    const workspaceFolders = (vscode.workspace.workspaceFolders ?? []).filter(folder => folder.uri.scheme === 'file')
+                                                                      .map(folder => folder.uri.fsPath);
+    const builder = new ScriptBuilder(context.extensionPath, {
+        home: searchPath.home,
+        searchPath,
+        workspaceFolders,
+        logging: config.get<string>('evoal.logging'),
+        debug: config.get<boolean>('evoal.debug'),
+        evaluations: config.get<number>('evoal.evaluations')
+    }, {
+        dataFile: context.workspaceState.get<string>('dataFile'),
+        mllFile: context.workspaceState.get<string>('mllFile'),
+        psonFile: context.workspaceState.get<string>('psonFile')
+    });
+    const command = build(builder, file.fsPath);
+    if (command === undefined) {
+        vscode.window.showErrorMessage(`EvoAl cannot run files of type '${path.extname(file.fsPath)}'.`);
+        return;
+    }
+
+    outputChannel.show(true);
+    await startRun(command, text => outputChannel.append(text));
 }
 
 function updateRunStatusBarItem(runStatusBarItem: vscode.StatusBarItem): void {
@@ -215,7 +200,7 @@ function updateRunStatusBarItem(runStatusBarItem: vscode.StatusBarItem): void {
     }
 }
 
-async function setSurrogateFolder(context: vscode.ExtensionContext, resource?: vscode.Uri) {
+async function setSurrogateFolder(context: vscode.ExtensionContext) {
     const folderUri = await vscode.window.showOpenDialog({ canSelectFiles: false, canSelectFolders: true });
 
     if (folderUri && folderUri.length > 0) {

@@ -17,7 +17,7 @@
   "MLL": {
     "CONFIG": "-Bsurrogate:configuration-file=",
     "PRETRAINED": "-Bsurrogate:pre-trained=",
-    "DATA": "-Bsurrogate:training-data=",
+    "DATA": "-Bsurrogate:training-data-file=",
     "MAIN": "surrogate-training"
   },
   "GENERATOR": {
