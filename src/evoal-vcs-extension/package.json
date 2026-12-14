@@ -16,41 +16,21 @@
     },
     "homepage": "https://www.evoal.de",
     "scripts": {
-        "build": "tsc -b tsconfig.src.json && node esbuild.mjs",
-        "watch": "concurrently -n tsc,esbuild -c blue,yellow \"tsc -b tsconfig.src.json --watch\" \"node esbuild.mjs --watch\"",
+        "build": "tsc -p tsconfig.json && node esbuild.mjs",
+        "watch": "concurrently -n tsc,esbuild -c blue,yellow \"tsc -p tsconfig.json --watch\" \"node esbuild.mjs --watch\"",
         "lint": "eslint src",
-        "langium:generate": "langium generate",
-        "langium:generate:production": "langium generate --mode=production",
-        "langium:watch": "langium generate --watch",
-        "vscode:prepublish": "npm run langium:generate && npm run build && npm run lint",
-        "build:web": "npm run build",
-        "bundle": "vite build",
-        "bundle:serve": "http-server ./dist --port 5175",
-        "dev": "vite",
-        "dev:debug": "vite --debug --force",
-        "serve": "npm run dev",
+        "vscode:prepublish": "npm run build && npm run lint",
         "test": "vitest run"
     },
     "dependencies": {
-        "@codingame/monaco-vscode-editor-service-override": "~3.2.3",
-        "@codingame/monaco-vscode-keybindings-service-override": "~3.2.3",
+        "@evoal/language": "2027.4.0-dev.3416",
+        "@evoal/language-node": "2027.4.0-dev.3416",
         "@vscode/vsce": "^3.9.1",
-        "adm-zip": "^0.5.10",
-        "async-mutex": "^0.5.0",
-        "chalk": "~5.6.2",
-        "commander": "~14.0.3",
-        "langium": "~4.2.2",
-        "monaco-editor": "npm:@codingame/monaco-vscode-editor-api@~3.2.3",
-        "monaco-editor-wrapper": "~4.0.2",
-        "monaco-languageclient": "~8.1.1",
-        "monaco-vscode-api": "npm:@codingame/monaco-vscode-api@~3.2.3",
+        "langium": "4.5.0",
         "simple-statistics": "^7.8.9",
-        "vscode-languageclient": "~9.0.1",
-        "vscode-languageserver": "~9.0.1"
+        "vscode-languageclient": "~12.0.0"
     },
     "devDependencies": {
-        "@codingame/esbuild-import-meta-url-plugin": "~1.0.3",
-        "@types/adm-zip": "^0.5.5",
         "@types/mocha": "^10.0.10",
         "@types/node": "^25.6.0",
         "@types/vscode": "~1.116.0",
@@ -61,10 +41,7 @@
         "concurrently": "~9.2.1",
         "esbuild": "^0.28.0",
         "eslint": "~10.2.1",
-        "http-server": "~14.1.1",
-        "langium-cli": "~4.2.0",
         "typescript": "~6.0.3",
-        "vite": "^8.0.8",
         "vitest": "^4.1.4"
     },
     "volta": {
@@ -77,12 +54,6 @@
     },
     "contributes": {
         "languages": [
-            {
-                "id": "evoal-base-language",
-                "aliases": [],
-                "extensions": [],
-                "configuration": "./language-configuration.json"
-            },
             {
                 "id": "evoal-definition-language",
                 "aliases": [],
@@ -120,14 +91,6 @@
                 "aliases": [],
                 "extensions": [
                     ".mll"
-                ],
-                "configuration": "./language-configuration.json"
-            },
-            {
-                "id": "evoal-instance-language",
-                "aliases": [],
-                "extensions": [
-                    ".instance"
                 ],
                 "configuration": "./language-configuration.json"
             }
@@ -190,16 +153,28 @@
                 "evoal.home": {
                     "type": "string",
                     "default": "~/bin/evoal",
-                    "description": "Path to the EvoAl home."
+                    "markdownDescription": "The folder of the EvoAl installation, version 2027.4.0 or later. Give an absolute path or one that starts with `~`, your home folder."
                 },
-                "evoal.search-path": {
+                "evoal.search-path.folders": {
                     "type": "array",
                     "items": {
-                        "type": "string",
-                        "description": "Search path folder"
+                        "type": "string"
                     },
                     "default": [],
-                    "description": "A list of search path folders"
+                    "scope": "resource",
+                    "markdownDescription": "The folders in which the editor and the runs search imported files. A relative folder belongs to the workspace folder of the file, and a leading `~` is your home folder. They come after the workspace folder and before the jars of `#evoal.home#`."
+                },
+                "evoal.search-path.ignore-root": {
+                    "type": "boolean",
+                    "default": false,
+                    "scope": "resource",
+                    "markdownDescription": "Do not search imported files in the workspace folder."
+                },
+                "evoal.search-path.main-file-directory": {
+                    "type": "boolean",
+                    "default": false,
+                    "scope": "resource",
+                    "markdownDescription": "Search imported files first in the folder of the importing file, and start runs in that folder instead of the workspace folder. Turn it on for configurations in subfolders."
                 },
                 "evoal.logging": {
                     "type": "string",
@@ -241,11 +216,6 @@
             }
         },
         "grammars": [
-            {
-                "language": "evoal-base-language",
-                "scopeName": "source.evoal-base-language",
-                "path": "syntaxes/evoal-base-language.tmLanguage.json"
-            },
             {
                 "language": "evoal-definition-language",
                 "scopeName": "source.evoal-definition-language",

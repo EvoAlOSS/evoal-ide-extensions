@@ -1,13 +1,6 @@
-import { startLanguageServer } from 'langium/lsp';
-import { NodeFileSystem } from 'langium/node';
-import { createConnection, ProposedFeatures } from 'vscode-languageserver/node.js';
-import { createEvoalDSLsServices } from './evoal-dsls-module.js';
+/**
+ * Starts EvoAl's language server, which the extension starts as a process of its own.
+ */
+import { startEvoalLanguageServer } from '@evoal/language-node';
 
-// Create a connection to the client
-const connection = createConnection(ProposedFeatures.all);
-
-// Inject the shared services and language-specific services
-const { shared } = createEvoalDSLsServices({ connection, ...NodeFileSystem });
-
-// Start the language server with the shared services
-startLanguageServer(shared);
+startEvoalLanguageServer();

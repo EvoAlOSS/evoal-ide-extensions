@@ -109,7 +109,7 @@ export class ScriptBuilder {
         }
         this.logging_level = config.get<string>('logging');
         this.num_iterations = config.get<number>('evaluations');
-        this.search_path_setting = config.get<string[]>('search-path') ?? [];
+        this.search_path_setting = config.get<string[]>('search-path.folders') ?? [];
         if (config.get<boolean>('debug')) {
             this.env.EVOAL_DEBUG = 'true';
         } else {

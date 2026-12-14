@@ -11,7 +11,7 @@ export default [
         languageOptions: {
             parser:        tsParser,
             parserOptions: {
-                project:    './tsconfig.src.json',
+                project:    './tsconfig.json',
                 sourceType: 'module',
             },
         },
@@ -22,11 +22,7 @@ export default [
         },
     },
     {
-        // Generierte Dateien ignorieren
-        ignores: [
-            'src/language/generated/**',
-            'out/**',
-            'dist/**',
-        ],
+        // the files that the build writes
+        ignores: ['out/**'],
     },
 ];

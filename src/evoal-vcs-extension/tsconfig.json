@@ -6,12 +6,9 @@
         "lib": [
             "ES2020",
             "ESNext",
-            "DOM",
-            "WebWorker"
+            "DOM"
         ],
-        "sourceMap": true,
-        "outDir": "out",
-        "inlineSources": true,
+        "types": ["node"],
         "strict": true,
         "noUnusedLocals": true,
         "noImplicitReturns": true,

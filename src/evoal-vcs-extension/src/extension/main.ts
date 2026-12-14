@@ -1,34 +1,51 @@
-import type { LanguageClientOptions, ServerOptions} from 'vscode-languageclient/node.js';
+import { EvoalFileSystemProvider } from '@evoal/language-node';
+import { URI } from 'langium';
 import * as vscode from 'vscode';
 import * as path from 'node:path';
-import { LanguageClient, TransportKind } from 'vscode-languageclient/node.js';
+import { LanguageClient, State, TransportKind, type LanguageClientOptions, type ServerOptions } from 'vscode-languageclient/node';
 import { exec } from 'child_process';
 import { ScriptBuilder } from '../script-builder.js';
 import * as fs from 'fs';
 import { ReadRun } from '../visualisation/read-run.js';
 import { Run } from '../model/run.js';
 import { Dashboard } from '../visualisation/dashboard.js';
-import AdmZip from 'adm-zip';
-import { decodeJarUri, extensionToLanguageId } from '../language/EvoalWorkspaceManager.js';
 
-let client: LanguageClient;
+/** The languages of EvoAl, which the language server handles. */
+const LANGUAGES = [
+    'evoal-definition-language',
+    'evoal-data-description-language',
+    'evoal-optimisation-language',
+    'evoal-generator-language',
+    'evoal-machine-learning-language'
+];
+
+/** The scheme of the URI of a file in a jar, as the language server sends it. */
+const JAR_SCHEME = 'evoal-jar';
+
+let client: LanguageClient | undefined;
+
+/** Ends when the language client has started or failed to start, also for each change of the workspace folders. */
+let clientStarted: Promise<void> = Promise.resolve();
 
 // This function is called when the extension is activated.
 export function activate(context: vscode.ExtensionContext): void {
     activateOtherExtension(context);
     registerJarContentProvider(context);
-    client = startLanguageClient(context);
+    startLanguageClient(context);
 }
 
 // This function is called when the extension is deactivated.
-export function deactivate(): Thenable<void> | undefined {
-    if (client) {
-        return client.stop();
-    }
-    return undefined;
+export async function deactivate(): Promise<void> {
+    await clientStarted;
+    await stopLanguageClient();
 }
 
-function startLanguageClient(context: vscode.ExtensionContext): LanguageClient {
+/**
+ * Starts the language server. It asks the client for the settings of the search path itself, also
+ *   when they change, but it does not notice a new or removed workspace folder, so it is started
+ *   again then.
+ */
+function startLanguageClient(context: vscode.ExtensionContext): void {
     const serverModule = context.asAbsolutePath(path.join('out', 'language', 'main.cjs'));
 
     const debugOptions = {
@@ -43,86 +60,36 @@ function startLanguageClient(context: vscode.ExtensionContext): LanguageClient {
         debug: { module: serverModule, transport: TransportKind.ipc, options: debugOptions }
     };
 
+    const outputChannel = vscode.window.createOutputChannel('evoal-language', { log: true });
     const clientOptions: LanguageClientOptions = {
-        documentSelector: [
-            { scheme: 'file', language: 'evoal-base-language' },
-            { scheme: 'file', language: 'evoal-definition-language' },
-            { scheme: 'file', language: 'evoal-data-description-language' },
-            { scheme: 'file', language: 'evoal-optimisation-language' },
-            { scheme: 'file', language: 'evoal-generator-language' },
-            { scheme: 'file', language: 'evoal-machine-learning-language' },
-            { scheme: 'file', language: 'evoal-instance-language' },
-            // JAR-Dateien ebenfalls beim LSP registrieren
-            { scheme: 'evoal-jar', language: 'evoal-definition-language' },
-            { scheme: 'evoal-jar', language: 'evoal-data-description-language' },
-            { scheme: 'evoal-jar', language: 'evoal-optimisation-language' },
-            { scheme: 'evoal-jar', language: 'evoal-generator-language' },
-            { scheme: 'evoal-jar', language: 'evoal-machine-learning-language' },
-            { scheme: 'evoal-jar', language: 'evoal-instance-language' },
-        ],
-        // Send the current evoal configuration to the server on startup.
-        // The server also listens for didChangeConfiguration, so runtime
-        // changes are propagated automatically via the mechanism below.
-        //synchronize: {
-        //    configurationSection: 'evoal'
-        //}
+        documentSelector: ['file', JAR_SCHEME].flatMap(scheme => LANGUAGES.map(language => ({ scheme, language }))),
+        outputChannel
     };
 
-    const client = new LanguageClient(
-        'evoal-language',
-        'evoal-language',
-        serverOptions,
-        clientOptions
-    );
-
-    client.start()
-        .then(() => pushConfigurationToServer())
-        .catch(err => console.error('[EvoAl] Failed to start language client:', err));
-
-    // Re-push whenever the user changes an evoal.* setting.
-    context.subscriptions.push(
-        vscode.workspace.onDidChangeConfiguration(event => {
-            if (
-                event.affectsConfiguration('evoal.home') ||
-                event.affectsConfiguration('evoal.search-path')
-            ) {
-                pushConfigurationToServer();
-            }
-        })
-    );
-
-    return client;
+    // always a new client, since one whose start failed cannot start again
+    const restart = async () => {
+        await stopLanguageClient();
+        client = new LanguageClient('evoal-language', 'evoal-language', serverOptions, clientOptions);
+        await client.start();
+    };
+    const reportFailure = (error: unknown) => console.error('[EvoAl] Failed to start the language client:', error);
+    clientStarted = restart().catch(reportFailure);
+    context.subscriptions.push(outputChannel, vscode.workspace.onDidChangeWorkspaceFolders(() => {
+        clientStarted = clientStarted.then(restart).catch(reportFailure);
+    }));
 }
 
 /**
- * Reads the current evoal configuration from VSCode settings and sends a
- * `workspace/didChangeConfiguration` notification to the language server.
- *
- * The LSP spec defines this notification as the standard way for clients to
- * inform the server about setting changes.  The server's
- * `onDidChangeConfiguration` handler (registered in EvoalWorkspaceManager)
- * receives the payload and triggers a workspace reload.
+ * Stops the language server, if it runs, and its client for good. It never fails.
  */
-function pushConfigurationToServer(): void {
-    if (!client) {
-        return;
+async function stopLanguageClient(): Promise<void> {
+    // a client starts a crashed server again, and it cannot be stopped before it has started
+    while (client?.state === State.Starting) {
+        await client.start().catch(() => undefined);
     }
 
-    const config = vscode.workspace.getConfiguration('evoal');
-    const settings = {
-        settings: {
-            evoal: {
-                home: config.get<string>('home', ''),
-                'search-path': config.get<string[]>('search-path', []),
-            }
-        }
-    };
-
-    console.log("Sending configuration to evoal-language-server: evoal.home=" + settings.settings.evoal.home + ", search-path=" + settings.settings.evoal['search-path']);
-
-    client
-        .sendNotification('workspace/didChangeConfiguration', settings)
-        .catch(err => console.error('[EvoAl] Failed to send configuration change to server:', err));
+    // it fails if the server does not run, but the client does not start it again then either
+    await client?.dispose().catch(() => undefined);
 }
 
 export function activateOtherExtension(context: vscode.ExtensionContext) {
@@ -310,54 +277,13 @@ async function selectFileFromList(files: string[], extension: string): Promise<s
     return undefined;
 }
 
-export function registerJarContentProvider(
-    context: vscode.ExtensionContext
-): void {
-    const provider = new JarTextDocumentContentProvider();
-    context.subscriptions.push(
-        vscode.workspace.registerTextDocumentContentProvider(
-            'evoal-jar',
-            provider
-        )
-    );
-
-    context.subscriptions.push(
-    vscode.workspace.onDidOpenTextDocument(async doc => {
-        if (doc.uri.scheme !== 'evoal-jar') return;
-
-        // Sprache explizit setzen damit Syntaxhighlighting und LSP greifen
-        const ext    = doc.uri.path.split('.').pop() ?? '';
-        const langId = extensionToLanguageId(ext);
-        if (!langId) return;
-
-        // Dokument beim Language Client anmelden
-        // Der Client sendet dann textDocument/didOpen an den Server
-        await vscode.languages.setTextDocumentLanguage(doc, langId);
-    })
-);
-}
-
-class JarTextDocumentContentProvider
-    implements vscode.TextDocumentContentProvider
-{
-    async provideTextDocumentContent(uri: vscode.Uri): Promise<string> {
-        const decoded = decodeJarUri(`${uri.scheme}:${uri.path}`);
-
-        if (!decoded) {
-            return '// ERROR: could not decode JAR URI';
-        }
-
-        try {
-            const zip   = new AdmZip(decoded.jarPath);
-            const entry = zip.getEntry(decoded.entryPath);
-
-            if (!entry) {
-                return `// ERROR: entry not found: ${decoded.entryPath}`;
-            }
-
-            return zip.readAsText(entry);
-        } catch (e) {
-            return `// ERROR: ${e}`;
-        }
-    }
+/**
+ * Shows the files in jars, which the language server names, e.g. as the target of a definition.
+ */
+function registerJarContentProvider(context: vscode.ExtensionContext): void {
+    const files = new EvoalFileSystemProvider();
+    const provider: vscode.TextDocumentContentProvider = {
+        provideTextDocumentContent: uri => files.readFile(URI.parse(uri.toString()))
+    };
+    context.subscriptions.push(vscode.workspace.registerTextDocumentContentProvider(JAR_SCHEME, provider));
 }

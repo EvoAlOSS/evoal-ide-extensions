@@ -1,4 +1,7 @@
 //@ts-check
+import { cpSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import * as esbuild from 'esbuild';
 
 const watch = process.argv.includes('--watch');
@@ -26,12 +29,17 @@ const plugins = [{
     },
 }];
 
+// the grammars for the syntax highlighting
+const languagePackage = dirname(fileURLToPath(import.meta.resolve('@evoal/language/package.json')));
+cpSync(join(languagePackage, 'syntaxes'), 'syntaxes', { recursive: true });
+
 const ctx = await esbuild.context({
     // Entry points for the vscode extension and the language server
     entryPoints: ['src/extension/main.ts', 'src/language/main.ts'],
     outdir: 'out',
     bundle: true,
-    target: "ES2017",
+    // the version of Node in VS Code 1.116
+    target: 'node22',
     // VSCode's extension host is still using cjs, so we need to transform the code
     format: 'cjs',
     // To prevent confusing node, we explicitly use the `.cjs` extension
