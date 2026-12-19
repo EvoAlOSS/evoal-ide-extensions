@@ -25,7 +25,7 @@
     "publisher": "evoal",
     "type": "module",
     "bugs": {
-        "url": "https://gitlab.informatik.uni-bremen.de/evoal/source/evoal-ide-extensions/-/issues"
+        "url": "https://github.com/EvoAlOSS/evoal-ide-extensions/issues"
     },
     "homepage": "https://www.evoal.de",
     "scripts": {
@@ -255,7 +255,7 @@
     "activationEvents": [],
     "repository": {
         "type": "git",
-        "url": "https://gitlab.informatik.uni-bremen.de/evoal/source/evoal-ide-extensions.git"
+        "url": "https://github.com/EvoAlOSS/evoal-ide-extensions.git"
     },
     "main": "./out/extension/main.cjs"
 }

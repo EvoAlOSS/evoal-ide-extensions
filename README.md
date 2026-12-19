@@ -2,11 +2,13 @@
 
 The VS Code extension for EvoAl: an editor for EvoAl's languages (`.dl`, `.ddl`, `.ol`, `.mll` and `.generator`) with checks, completion and go to definition, and commands that run these files. It is in `src/evoal-vcs-extension`.
 
+The development takes place in [EvoAl's GitLab](https://gitlab.informatik.uni-bremen.de/evoal/source/evoal-ide-extensions) at the University of Bremen. The [repository on GitHub](https://github.com/EvoAlOSS/evoal-ide-extensions) is a mirror, where users [report problems](https://github.com/EvoAlOSS/evoal-ide-extensions/issues).
+
 **The extension needs EvoAl 2027.4.0 or later** and VS Code 1.116 or later. It checks files with the languages of EvoAl 2027.4.0, so it reports errors in files for older versions.
 
 ## Installation
 
-Download `artifacts.zip` of the job `package-vsix` from the latest successful pipeline of the branch `develop`, extract the file `evoal-languages-<version>.vsix` and install it in VS Code with "Extensions: Install from VSIX...".
+Download `artifacts.zip` of the job `package-vsix` from the latest successful [pipeline](https://gitlab.informatik.uni-bremen.de/evoal/source/evoal-ide-extensions/-/pipelines?ref=develop&status=success) of the branch `develop` on GitLab, extract the file `evoal-languages-<version>.vsix` and install it in VS Code with "Extensions: Install from VSIX...".
 
 The extension has version numbers of its own, which are not the ones of EvoAl. Each pipeline builds the version `0.9.<n>`, where `<n>` is the number of the pipeline. The packages are pre-releases.
 

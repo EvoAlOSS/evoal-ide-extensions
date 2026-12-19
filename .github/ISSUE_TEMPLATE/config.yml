@@ -1,0 +1,9 @@
+# Issue forms of the GitHub mirror. Questions and ideas are written without a form.
+blank_issues_enabled: true
+contact_links:
+  - name: Problem with EvoAl itself
+    url: https://github.com/EvoAlOSS/evoal-core/issues
+    about: Bugs, questions and ideas about EvoAl, its algorithms and its languages.
+  - name: Documentation
+    url: https://evoal.de/docs/
+    about: Installation, the languages and examples in the EvoAl documentation.

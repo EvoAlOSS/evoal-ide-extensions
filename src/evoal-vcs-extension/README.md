@@ -89,7 +89,7 @@ The output channel "EvoAl Output" shows the command, the output while EvoAl work
 
 ## Questions and Problems
 
-[evoal.de](https://evoal.de/about/#contact) says how to ask questions and report problems. Please name the version of the extension and of EvoAl.
+Report problems with the extension as [issues on GitHub](https://github.com/EvoAlOSS/evoal-ide-extensions/issues). Please name the versions of the extension, of EvoAl and of VS Code. [evoal.de](https://evoal.de/about/#contact) says how to ask questions about EvoAl itself.
 
 ## Licence
 

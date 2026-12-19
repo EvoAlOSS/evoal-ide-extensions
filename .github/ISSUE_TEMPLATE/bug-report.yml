@@ -1,0 +1,53 @@
+name: Bug report
+description: The extension does something wrong or fails.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for reporting a bug. A maintainer answers here. If EvoAl itself does something
+        wrong, also when you start it in a terminal, please report it in
+        [evoal-core](https://github.com/EvoAlOSS/evoal-core/issues).
+  - type: input
+    id: extension-version
+    attributes:
+      label: Version of the extension
+      description: The Extensions view of VS Code shows it, for example 0.9.120.
+    validations:
+      required: true
+  - type: input
+    id: evoal-version
+    attributes:
+      label: EvoAl version
+      description: The release (for example 2027.4.0), nightly, or the commit you built.
+    validations:
+      required: true
+  - type: input
+    id: vscode-version
+    attributes:
+      label: Version of VS Code and operating system
+      description: For example VS Code 1.116 on Windows 11.
+    validations:
+      required: true
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happens, and what did you expect?
+      description: If it helps, attach a screenshot.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      description: |
+        Attach the files (.ol, .ddl, .mll, .generator, .dl) as a zip file, or a minimal example that
+        shows the bug. If it depends on them, add your evoal.* settings.
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Output
+      description: The text of the output channel "EvoAl Output", if a run fails. It is formatted as code.
+      render: text
