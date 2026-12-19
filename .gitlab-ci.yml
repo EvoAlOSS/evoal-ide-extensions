@@ -30,13 +30,13 @@ test-extension:
     - xvfb-run -a npm run test:vscode
 
 # Every pipeline has its own version of the extension, 0.9.<number of the pipeline>, without a
-#   commit and without a tag.
+#   commit and without a tag. It is a pre-release until EvoAl 2027.4.0.
 package-vsix:
   stage: deploy
   script:
     - cd src/evoal-vcs-extension/
     - npm ci --cache "${CI_PROJECT_DIR}/.npm" --prefer-offline
-    - npx vsce package "0.9.${CI_PIPELINE_IID}" --no-git-tag-version --no-update-package-json
+    - npx vsce package "0.9.${CI_PIPELINE_IID}" --pre-release --no-git-tag-version --no-update-package-json
   artifacts:
     paths:
       - "src/evoal-vcs-extension/*.vsix"

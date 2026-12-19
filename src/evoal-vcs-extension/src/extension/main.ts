@@ -91,7 +91,7 @@ async function stopLanguageClient(): Promise<void> {
 }
 
 function activateOtherExtension(context: vscode.ExtensionContext): void {
-    const outputChannel: vscode.OutputChannel = vscode.window.createOutputChannel("EvoAL Output");
+    const outputChannel: vscode.OutputChannel = vscode.window.createOutputChannel('EvoAl Output');
 
     const run: vscode.Disposable = vscode.commands.registerCommand('evoal.runAlg', (uri?: vscode.Uri) =>
         runFile(context, outputChannel, uri, (builder, filePath) => builder.buildRunScript(filePath)));

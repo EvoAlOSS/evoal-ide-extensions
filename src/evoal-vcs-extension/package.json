@@ -1,5 +1,5 @@
 {
-    "name": "evoal-dsl",
+    "name": "evoal-languages",
     "version": "0.9.0",
     "displayName": "EvoAl",
     "description": "Editor for the languages of EvoAl and commands that run EvoAl. Needs EvoAl 2027.4.0 or later.",
@@ -7,7 +7,20 @@
         "Data Science",
         "Programming Languages"
     ],
+    "keywords": [
+        "evoal",
+        "optimisation",
+        "evolutionary algorithm",
+        "machine learning",
+        "dsl"
+    ],
     "icon": "assets/images/logo.png",
+    "galleryBanner": {
+        "color": "#ffffff",
+        "theme": "light"
+    },
+    "license": "Apache-2.0",
+    "preview": true,
     "pricing": "Free",
     "publisher": "evoal",
     "type": "module",
@@ -49,11 +62,23 @@
         "vscode": "^1.116.0",
         "node": ">=24"
     },
+    "capabilities": {
+        "untrustedWorkspaces": {
+            "supported": false,
+            "description": "The extension runs EvoAl with the settings and the files of the workspace."
+        },
+        "virtualWorkspaces": {
+            "supported": false,
+            "description": "The extension reads the files of the workspace and of the EvoAl installation from the disk."
+        }
+    },
     "contributes": {
         "languages": [
             {
                 "id": "evoal-definition-language",
-                "aliases": [],
+                "aliases": [
+                    "EvoAl Definition Language"
+                ],
                 "extensions": [
                     ".dl"
                 ],
@@ -61,7 +86,9 @@
             },
             {
                 "id": "evoal-data-description-language",
-                "aliases": [],
+                "aliases": [
+                    "EvoAl Data Definition Language"
+                ],
                 "extensions": [
                     ".ddl"
                 ],
@@ -69,7 +96,9 @@
             },
             {
                 "id": "evoal-optimisation-language",
-                "aliases": [],
+                "aliases": [
+                    "EvoAl Optimisation Language"
+                ],
                 "extensions": [
                     ".ol"
                 ],
@@ -77,7 +106,9 @@
             },
             {
                 "id": "evoal-generator-language",
-                "aliases": [],
+                "aliases": [
+                    "EvoAl Generator Language"
+                ],
                 "extensions": [
                     ".generator"
                 ],
@@ -85,7 +116,9 @@
             },
             {
                 "id": "evoal-machine-learning-language",
-                "aliases": [],
+                "aliases": [
+                    "EvoAl Machine Learning Language"
+                ],
                 "extensions": [
                     ".mll"
                 ],
@@ -95,18 +128,22 @@
         "commands": [
             {
                 "command": "evoal.runAlg",
+                "category": "EvoAl",
                 "title": "Run"
             },
             {
                 "command": "evoal.runEval",
+                "category": "EvoAl",
                 "title": "Run Evaluations"
             },
             {
                 "command": "evoal.runWithSurrogate",
+                "category": "EvoAl",
                 "title": "Run With Surrogate"
             },
             {
                 "command": "evoal.setSurrogateFolder",
+                "category": "EvoAl",
                 "title": "Set Surrogate Folder"
             }
         ],
@@ -173,33 +210,17 @@
                         "DEBUG"
                     ],
                     "default": "ERROR",
-                    "description": "Set EvoAl's logging level"
+                    "description": "The logging level of a run."
                 },
                 "evoal.debug": {
                     "type": "boolean",
                     "default": false,
-                    "description": "enable EVOAL_DEBUG"
+                    "description": "A run waits for a Java debugger on port 1044."
                 },
                 "evoal.evaluations": {
                     "type": "integer",
                     "default": 10,
-                    "description": "Number of iterations when running evaluation"
-                },
-                "evoal.chartConfigs": {
-                    "type": "array",
-                    "description": "List of chart configurations for the current workspace.",
-                    "default": []
-                },
-                "evoal.chartColour": {
-                    "type": "string",
-                    "enum": [
-                        "Greens",
-                        "Electric",
-                        "Blackbody",
-                        "YlGnBu"
-                    ],
-                    "default": "YlGnBu",
-                    "description": "Set colour theme for dashboard charts"
+                    "description": "How often the command Run Evaluations repeats a search."
                 }
             }
         },
