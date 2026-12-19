@@ -8,9 +8,15 @@ The development takes place in [EvoAl's GitLab](https://gitlab.informatik.uni-br
 
 ## Installation
 
-Download `artifacts.zip` of the job `package-vsix` from the latest successful [pipeline](https://gitlab.informatik.uni-bremen.de/evoal/source/evoal-ide-extensions/-/pipelines?ref=develop&status=success) of the branch `develop` on GitLab, extract the file `evoal-languages-<version>.vsix` and install it in VS Code with "Extensions: Install from VSIX...".
+Install [EvoAl](https://marketplace.visualstudio.com/items?itemName=evoal.evoal-languages) from the Visual Studio Marketplace: search for "EvoAl" in the Extensions view of VS Code, or run
 
-The extension has version numbers of its own, which are not the ones of EvoAl. Each pipeline builds the version `0.9.<n>`, where `<n>` is the number of the pipeline. The packages are pre-releases.
+```bash
+code --install-extension evoal.evoal-languages --pre-release
+```
+
+The extension has version numbers of its own, which are not the ones of EvoAl. Until EvoAl 2027.4.0, all versions are pre-releases with the number `0.9.<n>`, where `<n>` is the number of the pipeline on GitLab that built them.
+
+Members of the GitLab project can also install a version that is not in the Marketplace: download `artifacts.zip` of the job `package-vsix` from a [pipeline](https://gitlab.informatik.uni-bremen.de/evoal/source/evoal-ide-extensions/-/pipelines?ref=develop&status=success), extract the file `evoal-languages-<version>.vsix` and install it in VS Code with "Extensions: Install from VSIX...".
 
 Until 2026-12-19, the extension had the name `evoal-dsl`. VS Code regards it as another extension, so uninstall it first.
 
