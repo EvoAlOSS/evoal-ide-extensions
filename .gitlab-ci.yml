@@ -8,10 +8,16 @@ cache:
   paths:
     - .npm/
 
+# Pipelines only run for branches. The tags are for the workflow on GitHub that publishes a version.
+workflow:
+  rules:
+    - if: $CI_COMMIT_BRANCH
+
 stages:
   - build
   - test
   - deploy
+  - release
 
 before_script:
   - node -v
@@ -25,18 +31,34 @@ test-extension:
     - apt-get install -y -qq --no-install-recommends xvfb xauth libasound2 libgbm1 libgtk-3-0 libnss3 libsecret-1-0 libxkbfile1
     - cd src/evoal-vcs-extension/
     - npm ci --cache "${CI_PROJECT_DIR}/.npm" --prefer-offline
+    - node release/check.ts
     - npm run build
     - npm test
     - xvfb-run -a npm run test:vscode
 
-# Every pipeline has its own version of the extension, 0.9.<number of the pipeline>, without a
-#   commit and without a tag. It is a pre-release until EvoAl 2027.4.0.
+# A package to try the extension before its release, with the version 0.7.<number of the pipeline>.
+#   It is never in the Marketplace, whose versions start at 0.9.53 and so are newer.
 package-vsix:
   stage: deploy
   script:
     - cd src/evoal-vcs-extension/
     - npm ci --cache "${CI_PROJECT_DIR}/.npm" --prefer-offline
-    - npx vsce package "0.9.${CI_PIPELINE_IID}" --pre-release --no-git-tag-version --no-update-package-json
+    - npx vsce package "0.7.${CI_PIPELINE_IID}" --pre-release --no-git-tag-version --no-update-package-json
   artifacts:
     paths:
       - "src/evoal-vcs-extension/*.vsix"
+
+# After each merge into develop: opens or updates the merge request with the next version, or
+#   creates the release with its tag after the merge of that merge request. The README describes it.
+release:
+  stage: release
+  resource_group: release
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+  variables:
+    # Changesets looks for the commits of the change files
+    GIT_DEPTH: 0
+  script:
+    - cd src/evoal-vcs-extension/
+    - npm ci --cache "${CI_PROJECT_DIR}/.npm" --prefer-offline
+    - node release/gitlab.ts

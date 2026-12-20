@@ -14,9 +14,9 @@ Install [EvoAl](https://marketplace.visualstudio.com/items?itemName=evoal.evoal-
 code --install-extension evoal.evoal-languages --pre-release
 ```
 
-The extension has version numbers of its own, which are not the ones of EvoAl. Until EvoAl 2027.4.0, all versions are pre-releases with the number `0.9.<n>`, where `<n>` is the number of the pipeline on GitLab that built them.
+The extension has version numbers of its own, which are not the ones of EvoAl. Until EvoAl 2027.4.0, all versions are pre-releases with the number `0.9.<n>`.
 
-Members of the GitLab project can also install a version that is not in the Marketplace: download `artifacts.zip` of the job `package-vsix` from a [pipeline](https://gitlab.informatik.uni-bremen.de/evoal/source/evoal-ide-extensions/-/pipelines?ref=develop&status=success), extract the file `evoal-languages-<version>.vsix` and install it in VS Code with "Extensions: Install from VSIX...".
+Members of the GitLab project can also try a version before its release. These packages have the number `0.7.<n>`, where `<n>` is the number of the pipeline that built them. VS Code regards each version of the Marketplace as newer. Download `artifacts.zip` of the job `package-vsix` from a [pipeline](https://gitlab.informatik.uni-bremen.de/evoal/source/evoal-ide-extensions/-/pipelines?ref=develop&status=success), extract the file `evoal-languages-<version>.vsix` and install it in VS Code with "Extensions: Install from VSIX...".
 
 Until 2026-12-19, the extension had the name `evoal-dsl`. VS Code regards it as another extension, so uninstall it first.
 
@@ -40,7 +40,8 @@ Open `src/evoal-vcs-extension` in VS Code and press `F5` to open a window with t
 | `npm run lint` | Runs ESLint. |
 | `npm test` | Tests the search path and the command lines of the runs, without VS Code. |
 | `npm run test:vscode` | Tests the built extension in VS Code 1.116, which it downloads into `.vscode-test`. Without a screen, use `xvfb-run -a npm run test:vscode`. |
-| `npx vsce package` | Builds the package `evoal-languages-0.9.0.vsix`. CI sets the version of its packages. |
+| `npx changeset` | Asks for the text of a change and writes a change file, see [Versions and releases](#versions-and-releases). |
+| `npx vsce package --pre-release` | Builds the package `evoal-languages-<version>.vsix`. CI sets another version for its packages. |
 
 ### Languages
 
@@ -51,3 +52,36 @@ npm install --save-exact @evoal/language@<version> @evoal/language-node@<version
 ```
 
 Both packages have the same version. `langium` in `package.json` has the version that they use.
+
+### Versions and releases
+
+As VS Code recommends, an even second number is a release and an odd one a pre-release:
+
+| Versions | Kind |
+|---|---|
+| `0.9.<n>` | Pre-releases until EvoAl 2027.4.0 |
+| `202704.0.<n>` | Releases for EvoAl 2027.4.0 |
+| `202704.1.<n>` | Pre-releases after it |
+| `0.7.<n>` | Packages of CI, never in the Marketplace |
+
+A release takes these steps:
+
+1. Each change that users notice brings a [change file](src/evoal-vcs-extension/.changeset/README.md) with its merge request.
+2. After each merge into `develop`, the job `release` opens or updates the merge request "Version ...". It has the next version and turns the change files into the changelog.
+3. **Merge this merge request to release the version.** Nothing is published before.
+4. The job `release` creates the release on GitLab with its tag, which the mirror pushes to GitHub.
+5. The workflow `publish.yml` on GitHub builds and tests the extension, publishes it in the Marketplace and creates the release on GitHub with the package.
+
+If a step fails, run its job again: each job leaves out what is already there.
+
+Change files only raise the last number. To change the first two numbers, e.g. to `202704.0.0`, do the same by hand in a merge request: run `npx changeset version`, then `npm version 202704.0.0 --no-git-tag-version`, and correct the heading of the version in `CHANGELOG.md`. After the merge, the job `release` creates this version, as there are no change files.
+
+The automation needs these settings:
+
+| Where | Setting |
+|---|---|
+| GitLab, CI/CD variables | `RELEASE_TOKEN`, masked and protected: a project access token with the role Developer and the scope `api`. It opens the merge request and has to be renewed before it expires. |
+| GitLab, general settings | "Releases" is on. |
+| GitLab, protected tags | Only Maintainers create tags. |
+| GitHub | Actions are on, and the environment `marketplace` allows only tags. |
+| [Marketplace](https://marketplace.visualstudio.com/manage/publishers/evoal) | A policy under "Trusted Publishing" for the repository `EvoAlOSS/evoal-ide-extensions`, the workflow `publish.yml` and the environment `marketplace`. |

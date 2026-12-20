@@ -4,7 +4,7 @@ import tsParser from '@typescript-eslint/parser';
 
 export default [
     {
-        files: ['src/**/*.ts', 'test/**/*.ts'],
+        files: ['src/**/*.ts', 'release/**/*.ts', 'test/**/*.ts'],
         plugins: {
             '@typescript-eslint': typescriptEslint,
         },

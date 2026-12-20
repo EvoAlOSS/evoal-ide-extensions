@@ -1,6 +1,6 @@
 {
     "name": "evoal-languages",
-    "version": "0.9.0",
+    "version": "0.9.53",
     "displayName": "EvoAl",
     "description": "Editor for the languages of EvoAl and commands that run EvoAl. Needs EvoAl 2027.4.0 or later.",
     "categories": [
@@ -31,7 +31,7 @@
     "scripts": {
         "build": "tsc -p tsconfig.json && node esbuild.mjs",
         "watch": "concurrently -n tsc,esbuild -c blue,yellow \"tsc -p tsconfig.json --watch\" \"node esbuild.mjs --watch\"",
-        "lint": "eslint src test",
+        "lint": "eslint src release test",
         "test": "vitest run --dir test",
         "test:vscode": "node test/vscode/run.ts",
         "vscode:prepublish": "npm run build && npm run lint"
@@ -44,6 +44,7 @@
         "vscode-languageclient": "~12.0.0"
     },
     "devDependencies": {
+        "@changesets/cli": "3.2.0",
         "@types/node": "^25.6.0",
         "@types/vscode": "~1.116.0",
         "@types/yazl": "~3.3.1",
