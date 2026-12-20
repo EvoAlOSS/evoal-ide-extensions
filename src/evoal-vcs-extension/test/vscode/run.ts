@@ -36,8 +36,11 @@ const WRONG = `module 'wrong' {
 }
 `;
 
-/** A `paths.env` whose `java` writes its folder and its arguments into a file. */
-const PATHS_ENV = 'java() { printf "%s\\n" "$PWD" "$@" > "$EVOAL_HOME/run.txt"; }\n';
+/**
+ * A `paths.env` whose `java` writes the DL files of its folder into one file, and its folder and its
+ *   arguments into another one.
+ */
+const PATHS_ENV = 'java() { cat *.dl > "$EVOAL_HOME/read.txt" 2> /dev/null; printf "%s\\n" "$PWD" "$@" > "$EVOAL_HOME/run.txt"; }\n';
 
 const extension = resolve(import.meta.dirname, '../..');
 const root = realpathSync(mkdtempSync(join(tmpdir(), 'evoal-')));

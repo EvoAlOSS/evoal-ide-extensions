@@ -33,7 +33,6 @@ If you have the older extension `evoal-dsl`, uninstall it first. Otherwise both 
 ## Known Limits
 
 - Runs need `bash` and Java. They do not work in VS Code on Windows itself.
-- A run uses the files on the disk, so save your changes first.
 - There is no command that stops a run.
 - The extension needs a trusted workspace, since it runs EvoAl with the files of the workspace.
 
@@ -84,6 +83,8 @@ EvoAl always searches imported files first in the folder in which it starts. Wit
 
 - With `evoal.search-path.ignore-root`, a run still searches the workspace folder.
 - If no workspace folder contains a file, a run finds the files next to it, but the editor reports them as missing.
+
+A run first saves the changed EvoAl files, also the imported ones. If a file cannot be saved, the run does not start.
 
 The output channel "EvoAl Output" shows the command, the output while EvoAl works, and the exit code at the end. The settings are read when a run starts.
 

@@ -2,7 +2,7 @@
  * The tests that run in VS Code with the workspace of `run.ts`.
  */
 import * as assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { setTimeout } from 'node:timers/promises';
 import * as vscode from 'vscode';
@@ -56,6 +56,34 @@ const tests: Record<string, () => Promise<void>> = {
         assert.equal(await folderOfRun(two), dirname(two.fsPath));
     },
 
+    async 'a run saves the changed files first, also an imported one'() {
+        const home = vscode.workspace.getConfiguration('evoal').get<string>('home', '');
+        const main = await append(fileOf('one', 'search.ol'), '// changed main file\n');
+        const imported = await append(fileOf('one', 'circle.dl'), '// changed imported file\n');
+
+        await vscode.commands.executeCommand('evoal.runAlg', main.uri);
+
+        assert.match(readFileSync(main.uri.fsPath, 'utf-8'), /changed main file/);
+        assert.match(readFileSync(join(home, 'read.txt'), 'utf-8'), /changed imported file/);
+        assert.ok(!main.isDirty && !imported.isDirty);
+    },
+
+    async 'a run does not start if a changed file cannot be saved'() {
+        const home = vscode.workspace.getConfiguration('evoal').get<string>('home', '');
+        const file = await append(fileOf('one', 'search.ol'), '// conflict in the editor\n');
+        // VS Code does not overwrite a file that another program has changed
+        writeFileSync(file.uri.fsPath, '// a longer text that another program has written\n');
+        writeFileSync(join(home, 'run.txt'), 'no run');
+
+        await vscode.commands.executeCommand('evoal.runAlg', file.uri);
+
+        assert.ok(file.isDirty);
+        assert.equal(readFileSync(join(home, 'run.txt'), 'utf-8'), 'no run');
+
+        await vscode.window.showTextDocument(file);
+        await vscode.commands.executeCommand('workbench.action.files.revert');
+    },
+
     async 'a new workspace folder is checked'() {
         const folder = vscode.Uri.joinPath(vscode.workspace.workspaceFolders![0].uri, '../three');
         assert.ok(vscode.workspace.updateWorkspaceFolders(2, 0, { uri: folder }));
@@ -90,6 +118,19 @@ function fileOf(folderName: string, path: string): vscode.Uri {
     assert.ok(folder);
 
     return vscode.Uri.joinPath(folder.uri, path);
+}
+
+/**
+ * Changes a file in the editor without saving it.
+ */
+async function append(file: vscode.Uri, text: string): Promise<vscode.TextDocument> {
+    const document = await vscode.workspace.openTextDocument(file);
+    const edit = new vscode.WorkspaceEdit();
+    edit.insert(file, document.positionAt(document.getText().length), text);
+    assert.ok(await vscode.workspace.applyEdit(edit));
+    assert.ok(document.isDirty);
+
+    return document;
 }
 
 /**

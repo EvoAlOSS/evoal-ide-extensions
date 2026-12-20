@@ -135,7 +135,8 @@ function activateOtherExtension(context: vscode.ExtensionContext): void {
 }
 
 /**
- * Runs a file with the settings that it has now, and shows the output in the output channel.
+ * Saves the changed EvoAl files, runs a file with the settings that it has now, and shows the output
+ *   in the output channel.
  *
  * @param uri The file of the context menu, without it the file of the active editor.
  * @param build Builds the call of EvoAl, or `undefined` if EvoAl cannot run the file.
@@ -179,8 +180,31 @@ async function runFile(context: vscode.ExtensionContext,
         return;
     }
 
+    const unsaved = await saveChangedFiles();
+    if (unsaved.length > 0) {
+        vscode.window.showErrorMessage(`The run did not start, because these files could not be saved: ${unsaved.join(', ')}`);
+        return;
+    }
+
     outputChannel.show(true);
     await startRun(command, text => outputChannel.append(text));
+}
+
+/**
+ * Saves the changed files of EvoAl's languages, since a run reads its file and the imported ones from
+ *   the disk.
+ *
+ * @returns The paths of the files that could not be saved.
+ */
+async function saveChangedFiles(): Promise<string[]> {
+    const unsaved: string[] = [];
+    for (const document of vscode.workspace.textDocuments) {
+        if (document.isDirty && document.uri.scheme === 'file' && LANGUAGES.includes(document.languageId) && !await document.save()) {
+            unsaved.push(document.uri.fsPath);
+        }
+    }
+
+    return unsaved;
 }
 
 function updateRunStatusBarItem(runStatusBarItem: vscode.StatusBarItem): void {
