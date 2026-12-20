@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.54
+
+### Patch Changes
+
+- A run saves the changed EvoAl files first, so that it uses what the editor shows.
+
 ## 0.9 (Preview)
 
 The first version in the Marketplace, for EvoAl 2027.4.0 or later. The preview versions are numbered `0.9.<n>`.

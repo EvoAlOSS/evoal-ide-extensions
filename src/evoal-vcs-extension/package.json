@@ -1,6 +1,6 @@
 {
     "name": "evoal-languages",
-    "version": "0.9.53",
+    "version": "0.9.54",
     "displayName": "EvoAl",
     "description": "Editor for the languages of EvoAl and commands that run EvoAl. Needs EvoAl 2027.4.0 or later.",
     "categories": [
