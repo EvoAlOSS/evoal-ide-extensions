@@ -72,10 +72,9 @@ The command palette has all commands under "EvoAl", for the file of the active e
 |---|---|---|
 | "Run" | `.ol`, `.mll`, `.generator` | Runs the file. It is also in the status bar. |
 | "Run Evaluations" | `.ol` | Repeats the search. |
-| "Set Surrogate Folder" | `.mll` | Asks for a folder and chooses a `.mll` file, a `.pson` file with the trained surrogate and a data file in it. |
-| "Run With Surrogate" | `.ol` | Runs the search of the `.ol` file with the files of the surrogate folder. |
+| "Set Surrogate Folder" | `.mll` | Asks for a folder and for the file with the training data in it. |
 
-"Run" and "Run Evaluations" of a `.ol` file also pass the data file of the surrogate folder to EvoAl, once it is chosen.
+"Run" and "Run Evaluations" of a `.ol` file pass this data file to EvoAl, once it is chosen. A `'training-population'` without `'training-file'` uses it. The trained surrogate is the `'model-file'` of the `.ol` file.
 
 A run uses the search path of the editor. It starts in the workspace folder, or in the folder of the file if `evoal.search-path.main-file-directory` is on or if no workspace folder contains the file. Relative paths in the configuration, e.g. of CSV files, and the folder `output` with the results belong to the folder in which the run starts. A training (`.mll`) that writes into a folder, e.g. `output`, needs this folder to exist, since EvoAl does not create it.
 

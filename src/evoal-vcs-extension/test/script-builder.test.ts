@@ -36,7 +36,7 @@ function searchPath(...folders: string[]): string {
 }
 
 describe('the command lines', () => {
-    const surrogate = { dataFile: '/s/points.json', mllFile: '/s/model.mll', psonFile: '/s/model.pson' };
+    const surrogate = { dataFile: '/s/points.json' };
     const common = ['-Bcore:logging=ERROR', searchPath('/ws/one')];
 
     test('run a search', () => {
@@ -92,21 +92,6 @@ describe('the command lines', () => {
             '-Bcore:main=heuristic-search-evaluation',
             '-Boptimisation:optimisation-configuration-file=/ws/one/search.ol',
             '-Boptimisation:evaluation-iterations=3',
-            '-Boptimisation:evaluation-output-folder=output',
-            ...common
-        ]);
-    });
-
-    test('run a search with a surrogate', () => {
-        const command = builderOf([], {}, surrogate).buildSurrogateScript('/ws/one/search.ol');
-
-        expect(command.arguments).toEqual([
-            '/ws/one',
-            '-Bcore:main=heuristic-search',
-            '-Boptimisation:optimisation-configuration-file=/ws/one/search.ol',
-            '-Bsurrogate:training-data-file=/s/points.json',
-            '-Bsurrogate:pre-trained=/s/model.pson',
-            '-Bsurrogate:configuration-file=/s/model.mll',
             '-Boptimisation:evaluation-output-folder=output',
             ...common
         ]);

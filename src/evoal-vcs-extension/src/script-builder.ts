@@ -22,12 +22,10 @@ export interface RunSettings {
 }
 
 /**
- * The files that "Set Surrogate Folder" chose.
+ * The file that "Set Surrogate Folder" chose.
  */
 export interface SurrogateFiles {
     readonly dataFile?: string;
-    readonly mllFile?: string;
-    readonly psonFile?: string;
 }
 
 /**
@@ -51,7 +49,7 @@ export class ScriptBuilder {
      * @param extensionFolder The folder of the extension, with the run script and the names of the
      *   arguments.
      * @param settings The settings of the run.
-     * @param surrogate The files of the surrogate.
+     * @param surrogate The data file of the surrogate.
      */
     constructor(private readonly extensionFolder: string,
                 private readonly settings: RunSettings,
@@ -100,21 +98,6 @@ export class ScriptBuilder {
             args.OPT.CONFIG + filePath,
             this.optional(args.MLL.DATA, this.surrogate.dataFile),
             args.OPT.EVAL.ITERATIONS + (this.settings.evaluations ?? 10),
-            args.OPT.OUTPUT + 'output',
-        ]);
-    }
-
-    /**
-     * @returns The run of an optimisation file with the files of the surrogate.
-     */
-    public buildSurrogateScript(filePath: string): RunCommand {
-        const args = this.evoal_args;
-        return this.toCommand(filePath, [
-            args.CORE.MAIN + args.OPT.MAIN,
-            args.OPT.CONFIG + filePath,
-            this.optional(args.MLL.DATA, this.surrogate.dataFile),
-            this.optional(args.MLL.PRETRAINED, this.surrogate.psonFile),
-            this.optional(args.MLL.CONFIG, this.surrogate.mllFile),
             args.OPT.OUTPUT + 'output',
         ]);
     }

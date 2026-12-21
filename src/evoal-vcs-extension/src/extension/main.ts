@@ -99,15 +99,6 @@ function activateOtherExtension(context: vscode.ExtensionContext): void {
     const runEvaluation: vscode.Disposable = vscode.commands.registerCommand('evoal.runEval', (uri?: vscode.Uri) =>
         runFile(context, outputChannel, uri, (builder, filePath) => builder.buildEvalScript(filePath)));
 
-    const runWithSurrogate: vscode.Disposable = vscode.commands.registerCommand('evoal.runWithSurrogate', async (uri?: vscode.Uri) => {
-        if (!context.workspaceState.get('surrogateFolder')) {
-            await setSurrogateFolder(context);
-        }
-        if (context.workspaceState.get('surrogateFolder')) {
-            await runFile(context, outputChannel, uri, (builder, filePath) => builder.buildSurrogateScript(filePath));
-        }
-    });
-
     const setSurrogateFolderCommand = vscode.commands.registerCommand('evoal.setSurrogateFolder', () => {
         setSurrogateFolder(context)
                 .catch(err => console.log("[Evoal] Failed to set surrogate folder.", err));
@@ -120,7 +111,6 @@ function activateOtherExtension(context: vscode.ExtensionContext): void {
 
     context.subscriptions.push(run);
     context.subscriptions.push(runEvaluation);
-    context.subscriptions.push(runWithSurrogate);
     context.subscriptions.push(setSurrogateFolderCommand);
 
     if (vscode.window.registerWebviewPanelSerializer) {
@@ -170,9 +160,7 @@ async function runFile(context: vscode.ExtensionContext,
         debug: config.get<boolean>('evoal.debug'),
         evaluations: config.get<number>('evoal.evaluations')
     }, {
-        dataFile: context.workspaceState.get<string>('dataFile'),
-        mllFile: context.workspaceState.get<string>('mllFile'),
-        psonFile: context.workspaceState.get<string>('psonFile')
+        dataFile: context.workspaceState.get<string>('dataFile')
     });
     const command = build(builder, file.fsPath);
     if (command === undefined) {
@@ -230,43 +218,17 @@ async function setSurrogateFolder(context: vscode.ExtensionContext) {
     if (folderUri && folderUri.length > 0) {
         const folderPath = folderUri[0].fsPath;
 
-        const mllFiles  = findFilesWithExtension(folderPath, '.mll');
-        const psonFiles = findFilesWithExtension(folderPath, '.pson');
-        const dataFiles = findFilesWithExtension(folderPath, '');
-
-        const selectedMllFile = await selectFileFromList(mllFiles, '.mll');
-        if (selectedMllFile) {
-            await context.workspaceState.update('mllFile', selectedMllFile);
-            vscode.window.showInformationMessage(`Associated .mll file: ${selectedMllFile}`);
-        } else {
-            return;
-        }
-
-        const selectedPsonFile = await selectFileFromList(psonFiles, '.pson');
-        if (selectedPsonFile) {
-            await context.workspaceState.update('psonFile', selectedPsonFile);
-            vscode.window.showInformationMessage(`Associated .pson file: ${selectedPsonFile}`);
-        } else {
-            return;
-        }
-
-        const selectedDataFile = await selectFileFromList(dataFiles, '');
+        const selectedDataFile = await selectDataFile(filesIn(folderPath));
         if (selectedDataFile) {
             await context.workspaceState.update('dataFile', selectedDataFile);
             vscode.window.showInformationMessage(`Associated data file: ${selectedDataFile}`);
-        } else {
-            return;
         }
-
-        await context.workspaceState.update('surrogateFolder', folderPath);
-        vscode.window.showInformationMessage(`Folder associated: ${folderPath}`);
     }
 }
 
-function findFilesWithExtension(folderPath: string, extension: string): string[] {
+function filesIn(folderPath: string): string[] {
     try {
         return fs.readdirSync(folderPath)
-            .filter(file => file.endsWith(extension))
             .map(file => path.join(folderPath, file));
     } catch (error) {
         vscode.window.showErrorMessage(`Error reading folder: ${error}`);
@@ -274,15 +236,15 @@ function findFilesWithExtension(folderPath: string, extension: string): string[]
     }
 }
 
-async function selectFileFromList(files: string[], extension: string): Promise<string | undefined> {
+async function selectDataFile(files: string[]): Promise<string | undefined> {
     if (files.length === 1) {
         return files[0];
     } else if (files.length > 1) {
         return vscode.window.showQuickPick(files, {
-            placeHolder: `Select a ${extension} file`,
+            placeHolder: 'Select a data file',
         });
     }
-    vscode.window.showWarningMessage(`No ${extension} files found in the selected folder.`);
+    vscode.window.showWarningMessage('The selected folder is empty.');
     return undefined;
 }
 
