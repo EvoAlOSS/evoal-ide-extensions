@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.9.55
+
+### Patch Changes
+
+- The editor reports missing, repeated and unsuitable step sizes of `'moore-neighbourhood'`, and values of `'search-space-distance'` and `'candidate'` that do not fit their data.
+- The editor reports mistakes in the use cases and steps of `.mll` files that gave wrong values without any message, for example different preparation steps in learning and predicting, or test data that is prepared twice.
+- `.ol`, `.ddl`, `.generator` and `.mll` files can define constants directly after `module … {`, e.g. `const real limit := 5.12;`, and constraints of a `.ddl` file can use constants that are numbers. The editor reports constants that cannot be named and pipelines that are used as values. `const` and the names of the types, e.g. `real`, are keywords in all languages now, so a name like these needs quotes.
+- An instance in a constant of a `.dl` file is checked in each place that uses the constant, so a mutation can be a constant, and a neighbourhood in a constant needs its step sizes. An entry of `document` and a `path` can be constants, too.
+- The type of whole numbers in `.dl` files is written `integer`. The old name `int` still works, and the editor marks it as deprecated.
+- The command "Run With Surrogate" is gone, use "Run". "Set Surrogate Folder" asks only for the file with the training data, since `'model-file'` in the `.ol` file names the trained surrogate.
+- The editor supports the annotations `OneOf` and `WithinBoundariesOf`, with which objects of a model candidate refer to data of the problem and follow its boundaries.
+
 ## 0.9.54
 
 ### Patch Changes
