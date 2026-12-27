@@ -1,6 +1,6 @@
 {
     "name": "evoal-languages",
-    "version": "0.9.56",
+    "version": "0.9.57",
     "displayName": "EvoAl Languages",
     "description": "Editor for the languages of EvoAl: checks, completion, hover texts and go to definition, also into the modules of the EvoAl installation. Needs EvoAl 2027.4.0 or later. EvoAl Workbench runs the files.",
     "categories": [

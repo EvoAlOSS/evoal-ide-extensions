@@ -1,6 +1,6 @@
 {
     "name": "evoal-workbench",
-    "version": "0.9.56",
+    "version": "0.9.57",
     "displayName": "EvoAl Workbench",
     "description": "Runs EvoAl from VS Code: searches, evaluations, trainings of surrogates and data generation, with their output. Needs EvoAl Languages and EvoAl 2027.4.0 or later.",
     "categories": [
