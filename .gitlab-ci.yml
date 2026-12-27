@@ -48,8 +48,9 @@ package-vsix:
     paths:
       - "src/evoal-vcs-extension/*.vsix"
 
-# After each merge into develop: opens or updates the merge request with the next version, or
-#   creates the release with its tag after the merge of that merge request. The README describes it.
+# After each merge into develop: creates the release of the version in package.json with its tag if
+#   it has none, then opens or updates the merge request with the next version if there are change
+#   files. The README describes it.
 release:
   stage: release
   resource_group: release

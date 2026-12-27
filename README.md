@@ -38,7 +38,7 @@ Open `src/evoal-vcs-extension` in VS Code and press `F5` to open a window with t
 |---|---|
 | `npm run build` | Checks the types, copies the TextMate grammars and bundles the extension and the language server. |
 | `npm run lint` | Runs ESLint. |
-| `npm test` | Tests the search path and the command lines of the runs, without VS Code. |
+| `npm test` | Tests the search path, the command lines of the runs and the release scripts, without VS Code. |
 | `npm run test:vscode` | Tests the built extension in VS Code 1.116, which it downloads into `.vscode-test`. Without a screen, use `xvfb-run -a npm run test:vscode`. |
 | `npx changeset` | Asks for the text of a change and writes a change file, see [Versions and releases](#versions-and-releases). |
 | `npx vsce package --pre-release` | Builds the package `evoal-languages-<version>.vsix`. CI sets another version for its packages. |
@@ -68,13 +68,13 @@ A release takes these steps:
 
 1. Each change that users notice brings a [change file](src/evoal-vcs-extension/.changeset/README.md) with its merge request.
 2. After each merge into `develop`, the job `release` opens or updates the merge request "Version ...". It has the next version and turns the change files into the changelog.
-3. **Merge this merge request to release the version.** Nothing is published before.
-4. The job `release` creates the release on GitLab with its tag, which the mirror pushes to GitHub.
+3. **Merge this merge request to release the version.** Nothing is published before. If it needs a rebase, do not rebase it: run the job `release` of the newest pipeline of `develop` again, which writes it again with all change files. A rebased version would contain changes that its changelog leaves out.
+4. The job `release` creates the release on GitLab with its tag at the commit that set the version, which the mirror pushes to GitHub. It does so in every pipeline of `develop` until the version has its release, also when new change files have arrived. Until then, the merge request with the next version waits, so that no version is left out. A release that fails because a Developer merged needs a Maintainer to run the job again.
 5. The workflow `publish.yml` on GitHub builds and tests the extension, publishes it in the Marketplace and creates the release on GitHub with the package.
 
 If a step fails, run its job again: each job leaves out what is already there.
 
-Change files only raise the last number. To change the first two numbers, e.g. to `202704.0.0`, do the same by hand in a merge request: run `npx changeset version`, then `npm version 202704.0.0 --no-git-tag-version`, and correct the heading of the version in `CHANGELOG.md`. After the merge, the job `release` creates this version, as there are no change files.
+Change files only raise the last number. To change the first two numbers, e.g. to `202704.0.0`, do the same by hand in a merge request: run `node release/apply-changes.ts` in `src/evoal-vcs-extension`, or without change files write the section of the version in `CHANGELOG.md` by hand, then `npm version 202704.0.0 --no-git-tag-version`, and correct the heading of the version in `CHANGELOG.md`. After the merge, the job `release` creates this version, as it has no release yet.
 
 The automation needs these settings:
 
