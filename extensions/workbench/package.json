@@ -1,0 +1,147 @@
+{
+    "name": "evoal-workbench",
+    "version": "0.9.56",
+    "displayName": "EvoAl Workbench",
+    "description": "Runs EvoAl from VS Code: searches, evaluations, trainings of surrogates and data generation, with their output. Needs EvoAl Languages and EvoAl 2027.4.0 or later.",
+    "categories": [
+        "Data Science",
+        "Machine Learning"
+    ],
+    "keywords": [
+        "evoal",
+        "optimisation",
+        "evolutionary algorithm",
+        "surrogate",
+        "machine learning"
+    ],
+    "icon": "assets/images/logo.png",
+    "galleryBanner": {
+        "color": "#ffffff",
+        "theme": "light"
+    },
+    "license": "Apache-2.0",
+    "preview": true,
+    "pricing": "Free",
+    "publisher": "evoal",
+    "type": "module",
+    "bugs": {
+        "url": "https://github.com/EvoAlOSS/evoal-ide-extensions/issues"
+    },
+    "homepage": "https://www.evoal.de",
+    "scripts": {
+        "build": "tsc -p tsconfig.json && node esbuild.mjs",
+        "watch": "concurrently -n tsc,esbuild -c blue,yellow \"tsc -p tsconfig.json --watch\" \"node esbuild.mjs --watch\"",
+        "lint": "tsc -p tsconfig.json && eslint src test",
+        "test": "vitest run --dir test",
+        "package": "vsce package --no-dependencies",
+        "vscode:prepublish": "node esbuild.mjs && npm run lint"
+    },
+    "dependencies": {
+        "simple-statistics": "^7.8.9"
+    },
+    "devDependencies": {
+        "@evoal/languages-api": "*"
+    },
+    "extensionDependencies": [
+        "evoal.evoal-languages"
+    ],
+    "engines": {
+        "vscode": "^1.116.0",
+        "node": ">=24"
+    },
+    "capabilities": {
+        "untrustedWorkspaces": {
+            "supported": false,
+            "description": "The extension runs EvoAl with the settings and the files of the workspace."
+        },
+        "virtualWorkspaces": {
+            "supported": false,
+            "description": "The extension reads the files of the workspace and of the EvoAl installation from the disk."
+        }
+    },
+    "contributes": {
+        "commands": [
+            {
+                "command": "evoal.runAlg",
+                "category": "EvoAl",
+                "title": "Run"
+            },
+            {
+                "command": "evoal.runEval",
+                "category": "EvoAl",
+                "title": "Run Evaluations"
+            },
+            {
+                "command": "evoal.setSurrogateFolder",
+                "category": "EvoAl",
+                "title": "Set Surrogate Folder"
+            }
+        ],
+        "menus": {
+            "commandPalette": [
+                {
+                    "command": "evoal.runAlg",
+                    "when": "resourceScheme == file && (resourceExtname == .ol || resourceExtname == .mll || resourceExtname == .generator)"
+                },
+                {
+                    "command": "evoal.runEval",
+                    "when": "resourceScheme == file && (resourceExtname == .ol)"
+                }
+            ],
+            "explorer/context": [
+                {
+                    "command": "evoal.runAlg",
+                    "when": "resourceScheme == file && (resourceExtname == .ol || resourceExtname == .mll || resourceExtname == .generator)",
+                    "group": "navigation"
+                },
+                {
+                    "command": "evoal.runEval",
+                    "when": "resourceScheme == file && (resourceExtname == .ol)",
+                    "group": "navigation"
+                },
+                {
+                    "command": "evoal.setSurrogateFolder",
+                    "when": "resourceScheme == file && (resourceExtname == .mll)",
+                    "group": "navigation"
+                }
+            ]
+        },
+        "configuration": {
+            "type": "object",
+            "title": "EvoAl Workbench",
+            "properties": {
+                "evoal.logging": {
+                    "type": "string",
+                    "enum": [
+                        "ERROR",
+                        "WARN",
+                        "INFO",
+                        "DEBUG"
+                    ],
+                    "default": "ERROR",
+                    "description": "The logging level of a run."
+                },
+                "evoal.debug": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "A run waits for a Java debugger on port 1044."
+                },
+                "evoal.evaluations": {
+                    "type": "integer",
+                    "default": 10,
+                    "description": "How often the command Run Evaluations repeats a search."
+                }
+            }
+        }
+    },
+    "activationEvents": [
+        "onLanguage:evoal-optimisation-language",
+        "onLanguage:evoal-machine-learning-language",
+        "onLanguage:evoal-generator-language"
+    ],
+    "repository": {
+        "type": "git",
+        "url": "https://github.com/EvoAlOSS/evoal-ide-extensions.git"
+    },
+    "main": "./out/extension/main.cjs"
+}

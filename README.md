@@ -1,61 +1,73 @@
 # evoal-ide-extensions
 
-The VS Code extension for EvoAl: an editor for EvoAl's languages (`.dl`, `.ddl`, `.ol`, `.mll` and `.generator`) with checks, completion and go to definition, and commands that run these files. It is in `src/evoal-vcs-extension`.
+The VS Code extensions for EvoAl:
+
+| Extension | Folder | Use |
+|---|---|---|
+| [EvoAl Languages](https://marketplace.visualstudio.com/items?itemName=evoal.evoal-languages) | `extensions/languages` | The editor for EvoAl's languages (`.dl`, `.ddl`, `.ol`, `.mll` and `.generator`) with checks, completion and go to definition, and the settings of the installation and the search path. |
+| [EvoAl Workbench](https://marketplace.visualstudio.com/items?itemName=evoal.evoal-workbench) | `extensions/workbench` | The commands that run these files. It depends on EvoAl Languages, which it gets the installation and the search path from. |
+
+Two packages belong to them: `packages/languages-api`, the API that EvoAl Languages gives the Workbench, and `packages/run-views`, the views of the results of a run, which run in the browser and so import neither Node nor VS Code. Both are private. The extensions bundle `packages/languages-api`, and `packages/run-views` is empty until the views move there.
 
 The development takes place in [EvoAl's GitLab](https://gitlab.informatik.uni-bremen.de/evoal/source/evoal-ide-extensions) at the University of Bremen. The [repository on GitHub](https://github.com/EvoAlOSS/evoal-ide-extensions) is a mirror, where users [report problems](https://github.com/EvoAlOSS/evoal-ide-extensions/issues).
 
-**The extension needs EvoAl 2027.4.0 or later** and VS Code 1.116 or later. It checks files with the languages of EvoAl 2027.4.0, so it reports errors in files for older versions.
+**The extensions need EvoAl 2027.4.0 or later** and VS Code 1.116 or later. They check files with the languages of EvoAl 2027.4.0, so they report errors in files for older versions.
 
 ## Installation
 
-Install [EvoAl](https://marketplace.visualstudio.com/items?itemName=evoal.evoal-languages) from the Visual Studio Marketplace: search for "EvoAl" in the Extensions view of VS Code, or run
+Install both extensions from the Visual Studio Marketplace: search for "EvoAl" in the Extensions view of VS Code, or run
 
 ```bash
-code --install-extension evoal.evoal-languages --pre-release
+code --install-extension evoal.evoal-workbench --pre-release
 ```
 
-The extension has version numbers of its own, which are not the ones of EvoAl. Until EvoAl 2027.4.0, all versions are pre-releases with the number `0.9.<n>`.
+which installs EvoAl Languages along. For editing only, EvoAl Languages is enough.
 
-Members of the GitLab project can also try a version before its release. These packages have the number `0.7.<n>`, where `<n>` is the number of the pipeline that built them. VS Code regards each version of the Marketplace as newer. Download `artifacts.zip` of the job `package-vsix` from a [pipeline](https://gitlab.informatik.uni-bremen.de/evoal/source/evoal-ide-extensions/-/pipelines?ref=develop&status=success), extract the file `evoal-languages-<version>.vsix` and install it in VS Code with "Extensions: Install from VSIX...".
+The extensions have version numbers of their own, which are not the ones of EvoAl. Both always have the same version. Until EvoAl 2027.4.0, all versions are pre-releases with the number `0.9.<n>`.
 
-Until 2026-12-19, the extension had the name `evoal-dsl`. VS Code regards it as another extension, so uninstall it first.
+Members of the GitLab project can also try a version before its release. These packages have the number `0.7.<n>`, where `<n>` is the number of the pipeline that built them. VS Code regards each version of the Marketplace as newer. Download `artifacts.zip` of the job `package-vsix` from a [pipeline](https://gitlab.informatik.uni-bremen.de/evoal/source/evoal-ide-extensions/-/pipelines?ref=develop&status=success), extract `evoal-languages-<version>.vsix` and `evoal-workbench-<version>.vsix` and install them in VS Code with "Extensions: Install from VSIX...", EvoAl Languages first.
 
-Then set `evoal.home` to the folder of your EvoAl installation. The [README of the extension](src/evoal-vcs-extension/README.md), which is also its page in the Marketplace, describes the settings, the commands and the runs.
+Then set `evoal.home` to the folder of your EvoAl installation. The READMEs of [EvoAl Languages](extensions/languages/README.md) and [EvoAl Workbench](extensions/workbench/README.md), which are also their pages in the Marketplace, describe the settings, the commands and the runs.
 
 ## Development
 
 You need Node.js 24 and VS Code 1.116 or later.
 
+The repository is an npm workspace with one `package-lock.json`. Run the commands at its root:
+
 ```bash
-cd src/evoal-vcs-extension
 npm ci
 npm run build
 ```
 
-Open `src/evoal-vcs-extension` in VS Code and press `F5` to open a window with the extension. `npm run watch` builds again after each change.
+Open the repository in VS Code and press `F5` to open a window with both extensions. `npm run watch` builds them again after each change.
 
 | Command | Use |
 |---|---|
-| `npm run build` | Checks the types, copies the TextMate grammars and bundles the extension and the language server. |
-| `npm run lint` | Checks the types and runs ESLint. CI runs it, too. |
-| `npm test` | Tests the search path, the command lines of the runs, the run script, the check of the installation, the list of data files and the release scripts, without VS Code. |
-| `npm run test:vscode` | Tests the built extension in VS Code 1.116, which it downloads into `.vscode-test`. Without a screen, use `xvfb-run -a npm run test:vscode`. |
+| `npm run build` | Checks the types, copies the TextMate grammars and bundles the extensions, the language server and `@evoal/run-views`, the last one for the browser, so that it fails if the package imports Node. |
+| `npm run lint` | Checks the types and runs ESLint in all workspaces and the release scripts. CI runs it, too. |
+| `npm test` | Tests the run settings of EvoAl Languages, the check of its API in the Workbench, the command lines of the runs, the run script, the check of the installation, the list of data files and the release scripts, without VS Code. |
+| `npm run test:vscode` | Tests both built extensions together in VS Code 1.116, which it downloads into `.vscode-test`. Without a screen, use `xvfb-run -a npm run test:vscode`. |
 | `npx changeset` | Asks for the text of a change and writes a change file, see [Versions and releases](#versions-and-releases). |
-| `npx vsce package --pre-release` | Builds the package `evoal-languages-<version>.vsix`. CI sets another version for its packages. |
+| `npm run package -w extensions/languages -w extensions/workbench -- --pre-release` | Builds the packages `evoal-languages-<version>.vsix` and `evoal-workbench-<version>.vsix`. CI sets another version for its packages. |
+
+### The API of EvoAl Languages
+
+`activate` of EvoAl Languages returns the API of `packages/languages-api`: its version and `runSettingsOf(file)`, the installation, the search path and the folder in which a run of the file starts, as the editor resolves them. The Workbench checks the version before it registers its commands. An addition to the API raises `minor`, a removal or a change raises `major` and sets `minor` to 0. The Workbench needs the same `major` and at least the `minor` that it was built with, otherwise its commands only say which extension to update.
 
 ### Languages
 
-The grammars, the checks and the language server come from the npm packages `@evoal/language` and `@evoal/language-node` of [evoal-core](https://gitlab.informatik.uni-bremen.de/evoal/source/evoal-core) (`src/languages-ts`), which are in core's public npm registry. A change of a language is made there. After each change of the packages, update the extension:
+The grammars, the checks and the language server come from the npm packages `@evoal/language` and `@evoal/language-node` of [evoal-core](https://gitlab.informatik.uni-bremen.de/evoal/source/evoal-core) (`src/languages-ts`), which are in core's public npm registry. A change of a language is made there. After each change of the packages, update EvoAl Languages:
 
 ```bash
-npm install --save-exact @evoal/language@<version> @evoal/language-node@<version>
+npm install --save-exact -w extensions/languages @evoal/language@<version> @evoal/language-node@<version>
 ```
 
 Both packages have the same version. `langium` in `package.json` has the version that they use.
 
 ### Versions and releases
 
-As VS Code recommends, an even second number is a release and an odd one a pre-release:
+Both extensions always have the same version, so a version has one tag and one release. As VS Code recommends, an even second number is a release and an odd one a pre-release:
 
 | Versions | Kind |
 |---|---|
@@ -66,15 +78,15 @@ As VS Code recommends, an even second number is a release and an odd one a pre-r
 
 A release takes these steps:
 
-1. Each change that users notice brings a [change file](src/evoal-vcs-extension/.changeset/README.md) with its merge request.
-2. After each merge into `develop`, the job `release` opens or updates the merge request "Version ...". It has the next version and turns the change files into the changelog.
+1. Each change that users notice brings a [change file](.changeset/README.md) with its merge request. It names the extensions that the change concerns.
+2. After each merge into `develop`, the job `release` opens or updates the merge request "Version ...". It has the next version of both extensions and turns the change files into their changelogs. An extension without changes gets the line "No changes, released together with ..." in its changelog.
 3. **Merge this merge request to release the version.** Nothing is published before. If it needs a rebase, do not rebase it: run the job `release` of the newest pipeline of `develop` again, which writes it again with all change files. A rebased version would contain changes that its changelog leaves out.
-4. The job `release` creates the release on GitLab with its tag at the commit that set the version, which the mirror pushes to GitHub. It does so in every pipeline of `develop` until the version has its release, also when new change files have arrived. Until then, the merge request with the next version waits, so that no version is left out. A release that fails because a Developer merged needs a Maintainer to run the job again.
-5. The workflow `publish.yml` on GitHub builds and tests the extension, publishes it in the Marketplace and creates the release on GitHub with the package.
+4. The job `release` creates the release on GitLab with its tag at the commit that set the version, with a section for each extension that has changes, and the mirror pushes the tag to GitHub. It does so in every pipeline of `develop` until the version has its release, also when new change files have arrived. Until then, the merge request with the next version waits, so that no version is left out. A release that fails because a Developer merged needs a Maintainer to run the job again.
+5. The workflow `publish.yml` on GitHub builds and tests the extensions, publishes both in the Marketplace, EvoAl Languages first, and creates the release on GitHub with both packages.
 
 If a step fails, run its job again: each job leaves out what is already there.
 
-Change files only raise the last number. To change the first two numbers, e.g. to `202704.0.0`, do the same by hand in a merge request: run `node release/apply-changes.ts` in `src/evoal-vcs-extension`, or without change files write the section of the version in `CHANGELOG.md` by hand, then `npm version 202704.0.0 --no-git-tag-version`, and correct the heading of the version in `CHANGELOG.md`. After the merge, the job `release` creates this version, as it has no release yet.
+Change files only raise the last number. To change the first two numbers, e.g. to `202704.0.0`, do the same by hand in a merge request: run `node release/apply-changes.ts`, or without change files write the section of the version in both `CHANGELOG.md` by hand, then `npm version 202704.0.0 --no-git-tag-version -w extensions/languages -w extensions/workbench`, and correct the heading of the version in both `CHANGELOG.md`. The job `release` fails while the two versions differ. After the merge, the job `release` creates this version, as it has no release yet.
 
 The automation needs these settings:
 
@@ -84,4 +96,4 @@ The automation needs these settings:
 | GitLab, general settings | "Releases" is on. |
 | GitLab, protected tags | Only Maintainers create tags. |
 | GitHub | Actions are on, and the environment `marketplace` allows only tags. |
-| [Marketplace](https://marketplace.visualstudio.com/manage/publishers/evoal) | A policy under "Trusted Publishing" for the repository `EvoAlOSS/evoal-ide-extensions`, the workflow `publish.yml` and the environment `marketplace`. |
+| [Marketplace](https://marketplace.visualstudio.com/manage/publishers/evoal) | A policy under "Trusted Publishing" for the repository `EvoAlOSS/evoal-ide-extensions`, the workflow `publish.yml` and the environment `marketplace`, which covers both extensions. A new extension may need to be published once by hand before the policy covers it. |

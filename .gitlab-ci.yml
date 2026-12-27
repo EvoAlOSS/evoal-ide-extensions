@@ -22,34 +22,36 @@ stages:
 before_script:
   - node -v
 
-# The type check, ESLint, the tests without VS Code and the test in VS Code 1.116, the oldest supported version, which
+# For both extensions and the packages: the versions and the change files, the type check and ESLint, also the rule
+#   that @evoal/run-views imports neither Node nor VS Code, the build with the browser bundle of @evoal/run-views, the
+#   tests without VS Code and the test of both extensions in VS Code 1.116, the oldest supported version, which
 #   test/vscode/run.ts downloads. VS Code needs the libraries and a screen, which xvfb provides.
 test-extension:
   stage: test
   script:
     - apt-get update -qq
     - apt-get install -y -qq --no-install-recommends xvfb xauth libasound2 libgbm1 libgtk-3-0 libnss3 libsecret-1-0 libxkbfile1
-    - cd src/evoal-vcs-extension/
     - npm ci --cache "${CI_PROJECT_DIR}/.npm" --prefer-offline
     - node release/check.ts
     - npm run lint
-    - node esbuild.mjs
+    - npm run build
     - npm test
     - xvfb-run -a npm run test:vscode
 
-# A package to try the extension before its release, with the version 0.7.<number of the pipeline>.
-#   It is never in the Marketplace, whose versions start at 0.9.53 and so are newer.
+# A package of each extension to try them before their release, with the version 0.7.<number of the pipeline>.
+#   They are never in the Marketplace, whose versions start at 0.9.53 and so are newer.
 package-vsix:
   stage: deploy
   script:
-    - cd src/evoal-vcs-extension/
     - npm ci --cache "${CI_PROJECT_DIR}/.npm" --prefer-offline
-    - npx vsce package "0.7.${CI_PIPELINE_IID}" --pre-release --no-git-tag-version --no-update-package-json
+    - >-
+      npm run package --workspace extensions/languages --workspace extensions/workbench --
+      "0.7.${CI_PIPELINE_IID}" --pre-release --no-git-tag-version --no-update-package-json
   artifacts:
     paths:
-      - "src/evoal-vcs-extension/*.vsix"
+      - "extensions/*/*.vsix"
 
-# After each merge into develop: creates the release of the version in package.json with its tag if
+# After each merge into develop: creates the release of the version of the extensions with its tag if
 #   it has none, then opens or updates the merge request with the next version if there are change
 #   files. The README describes it.
 release:
@@ -61,6 +63,5 @@ release:
     # Changesets looks for the commits of the change files
     GIT_DEPTH: 0
   script:
-    - cd src/evoal-vcs-extension/
     - npm ci --cache "${CI_PROJECT_DIR}/.npm" --prefer-offline
     - node release/gitlab.ts

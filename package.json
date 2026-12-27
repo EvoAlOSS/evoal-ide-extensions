@@ -1,0 +1,37 @@
+{
+    "name": "evoal-ide-extensions",
+    "private": true,
+    "type": "module",
+    "workspaces": [
+        "packages/languages-api",
+        "packages/run-views",
+        "extensions/languages",
+        "extensions/workbench"
+    ],
+    "scripts": {
+        "build": "npm run build --workspaces --if-present",
+        "watch": "concurrently -n languages,workbench -c blue,yellow \"npm run watch -w extensions/languages\" \"npm run watch -w extensions/workbench\"",
+        "lint": "npm run lint --workspaces && tsc -p tsconfig.json && eslint release test",
+        "test": "npm run test --workspaces --if-present && vitest run --dir release/test",
+        "test:vscode": "node test/vscode/run.ts"
+    },
+    "devDependencies": {
+        "@changesets/cli": "3.2.0",
+        "@eslint/js": "~10.0.1",
+        "@types/node": "~22.20.8",
+        "@types/vscode": "~1.116.0",
+        "@types/yazl": "~3.3.1",
+        "@vscode/test-electron": "^2.5.2",
+        "@vscode/vsce": "4.1.1",
+        "concurrently": "~9.2.1",
+        "esbuild": "^0.28.0",
+        "eslint": "~10.2.1",
+        "typescript": "~6.0.3",
+        "typescript-eslint": "~8.58.2",
+        "vitest": "^4.1.4",
+        "yazl": "~3.3.1"
+    },
+    "engines": {
+        "node": ">=24"
+    }
+}

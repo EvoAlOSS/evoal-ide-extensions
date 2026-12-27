@@ -1,0 +1,54 @@
+import * as vscode from 'vscode';
+
+import { EXTENSION_IDS, LANGUAGES_API_VERSION } from '@evoal/languages-api';
+
+import { languagesApiOf } from '../languages-api.js';
+import { missingCommandsOf } from '../runs/commands.js';
+import { register as registerRuns } from '../runs/register.js';
+
+/**
+ * Starts the extension. VS Code calls it when a file that the Workbench runs opens and when one of its
+ *   commands runs. It gets the API of EvoAl Languages, which it depends on, and registers its feature
+ *   modules. If the API does not fit, it says why, and the commands repeat it unless an older EvoAl
+ *   Languages still has them.
+ */
+export async function activate(context: vscode.ExtensionContext): Promise<void> {
+    const languages = vscode.extensions.getExtension(EXTENSION_IDS.languages);
+    const versions = {
+        languages: versionOf(languages),
+        workbench: versionOf(context.extension) ?? 'unknown'
+    };
+    const value: unknown = await languages?.activate();
+    const api = languagesApiOf(value, LANGUAGES_API_VERSION, versions);
+    if('problem' in api) {
+        void vscode.window.showErrorMessage(api.problem);
+        await registerUnavailableCommands(context, api.problem);
+        return;
+    }
+
+    registerRuns(context, { languages: api });
+}
+
+/**
+ * Registers the commands that no other extension has with a handler that shows the problem, so that they
+ *   do not fail with "command not found".
+ */
+async function registerUnavailableCommands(context: vscode.ExtensionContext, problem: string): Promise<void> {
+    const showProblem = (): void => {
+        void vscode.window.showErrorMessage(problem);
+    };
+    const registered = await vscode.commands.getCommands(true);
+    const missing = missingCommandsOf(registered);
+    const registrations = missing.map(command => vscode.commands.registerCommand(command, showProblem));
+    context.subscriptions.push(...registrations);
+}
+
+/**
+ * @returns The version of the extension in its `package.json`, or `undefined` if it is not installed.
+ */
+function versionOf(extension: vscode.Extension<unknown> | undefined): string | undefined {
+    const manifest: unknown = extension?.packageJSON;
+    const hasVersion = typeof manifest === 'object' && manifest !== null && 'version' in manifest;
+
+    return hasVersion && typeof manifest.version === 'string' ? manifest.version : undefined;
+}

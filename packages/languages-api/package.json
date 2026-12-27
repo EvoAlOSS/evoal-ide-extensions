@@ -1,0 +1,13 @@
+{
+    "name": "@evoal/languages-api",
+    "version": "0.0.0",
+    "private": true,
+    "description": "The API that EvoAl Languages gives the other extensions of EvoAl. Both extensions bundle it.",
+    "type": "module",
+    "exports": {
+        ".": "./src/index.ts"
+    },
+    "scripts": {
+        "lint": "tsc -p tsconfig.json && eslint src"
+    }
+}

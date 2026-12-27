@@ -1,6 +1,11 @@
 node_modules/
-src/evoal-vcs-extension/out
-src/evoal-vcs-extension/dist
-src/evoal-vcs-extension/.vscode-test/
-src/evoal-vcs-extension/*.vsix
+out/
+.vscode-test/
+*.vsix
+extensions/languages/syntaxes/
 .DS_Store
+.vscode/*
+!.vscode/extensions.json
+!.vscode/launch.json
+!.vscode/tasks.json
+.devcontainer/
