@@ -22,7 +22,7 @@ stages:
 before_script:
   - node -v
 
-# The tests without VS Code and the test in VS Code 1.116, the oldest supported version, which
+# The type check, ESLint, the tests without VS Code and the test in VS Code 1.116, the oldest supported version, which
 #   test/vscode/run.ts downloads. VS Code needs the libraries and a screen, which xvfb provides.
 test-extension:
   stage: test
@@ -32,7 +32,8 @@ test-extension:
     - cd src/evoal-vcs-extension/
     - npm ci --cache "${CI_PROJECT_DIR}/.npm" --prefer-offline
     - node release/check.ts
-    - npm run build
+    - npm run lint
+    - node esbuild.mjs
     - npm test
     - xvfb-run -a npm run test:vscode
 

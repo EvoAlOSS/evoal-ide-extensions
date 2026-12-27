@@ -48,7 +48,7 @@ If you have the older extension `evoal-dsl`, uninstall it first. Otherwise both 
 | `evoal.debug` | off | A run waits for a Java debugger on port 1044. |
 | `evoal.evaluations` | 10 | How often "Run Evaluations" repeats a search. |
 
-An imported file is searched in these folders, in this order: the folder of the importing file (only with `main-file-directory`), the workspace folder that contains it (not with `ignore-root`), the `folders`, and then the jars of `evoal.home`. Each folder of a workspace can have its own `evoal.search-path` settings.
+An imported file is searched in these folders, in this order: the folder of the importing file (only with `main-file-directory`), the workspace folder that contains it (not with `ignore-root`), the `folders`, and then the jars of `evoal.home`. Each folder of a workspace can have its own `evoal.search-path.*` settings.
 
 **Configurations in subfolders:** if a configuration and the files that it imports are together in a subfolder of the workspace, as in EvoAl's examples, turn on `evoal.search-path.main-file-directory`. Otherwise the editor does not find these files.
 
@@ -66,13 +66,13 @@ becomes
 
 ## Running EvoAl
 
-The command palette has all commands under "EvoAl", for the file of the active editor. They are also in the context menu of a file in the explorer:
+The command palette has the commands under "EvoAl": "Run" and "Run Evaluations" for the file of the active editor, if it is a file on the disk that they run, and "Set Surrogate Folder" always. Which files the commands run depends only on the extension, not on the language mode of the editor or on `files.associations`. The commands are also in the context menu of a file in the explorer:
 
 | Command | Context menu of | Use |
 |---|---|---|
 | "Run" | `.ol`, `.mll`, `.generator` | Runs the file. It is also in the status bar. |
 | "Run Evaluations" | `.ol` | Repeats the search. |
-| "Set Surrogate Folder" | `.mll` | Asks for a folder and for the file with the training data in it. |
+| "Set Surrogate Folder" | `.mll` | Asks for a folder and for the file with the training data in it. It offers the files of the folder, without its subfolders and hidden files, and takes the only one without asking. |
 
 "Run" and "Run Evaluations" of a `.ol` file pass this data file to EvoAl, once it is chosen. A `'training-population'` without `'training-file'` uses it. The trained surrogate is the `'model-file'` of the `.ol` file.
 
@@ -83,7 +83,7 @@ EvoAl always searches imported files first in the folder in which it starts. Wit
 - With `evoal.search-path.ignore-root`, a run still searches the workspace folder.
 - If no workspace folder contains a file, a run finds the files next to it, but the editor reports them as missing.
 
-A run first saves the changed EvoAl files, also the imported ones. If a file cannot be saved, the run does not start.
+A run first saves the changed EvoAl files, also the imported ones. If a file cannot be saved, the run does not start. A run does not start either if `evoal.home` is no EvoAl installation, that is a folder without `bin/paths.env`. The message names the folder.
 
 The output channel "EvoAl Output" shows the command, the output while EvoAl works, and the exit code at the end. The settings are read when a run starts.
 

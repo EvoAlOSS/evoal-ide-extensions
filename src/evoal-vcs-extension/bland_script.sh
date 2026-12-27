@@ -1,8 +1,13 @@
-#!/bin/bash
+#!/usr/bin/env bash
 
-if [ -z ${EVOAL_HOME+x} ]; then
-  echo "RESETTINGHOME!" 
-  EVOAL_HOME=$( cd -- "$(dirname "$0")/../" >/dev/null 2>&1 ; pwd -P )
+if [ -z "${EVOAL_HOME:-}" ]; then
+  echo "EVOAL_HOME is not set. Set evoal.home to the folder of the EvoAl installation." >&2
+  exit 1
+fi
+
+if [ ! -r "$EVOAL_HOME/bin/paths.env" ]; then
+  echo "$EVOAL_HOME/bin/paths.env cannot be read, so $EVOAL_HOME is no EvoAl installation." >&2
+  exit 1
 fi
 
 source "$EVOAL_HOME/bin/paths.env"

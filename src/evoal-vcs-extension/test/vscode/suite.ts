@@ -5,6 +5,7 @@ import * as assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { setTimeout } from 'node:timers/promises';
+
 import * as vscode from 'vscode';
 
 /** How long a test waits for the extension, in milliseconds. */
@@ -84,6 +85,21 @@ const tests: Record<string, () => Promise<void>> = {
         await vscode.commands.executeCommand('workbench.action.files.revert');
     },
 
+    async 'Run Evaluations starts no run of an .mll file that Run runs'() {
+        const home = vscode.workspace.getConfiguration('evoal').get<string>('home', '');
+        const runFile = join(home, 'run.txt');
+        const model = fileOf('one', 'model.mll');
+        writeFileSync(runFile, 'no run');
+
+        await vscode.commands.executeCommand('evoal.runEval', model);
+        const runOfRunEvaluations = readFileSync(runFile, 'utf-8');
+        await vscode.commands.executeCommand('evoal.runAlg', model);
+        const runOfRun = readFileSync(runFile, 'utf-8');
+
+        assert.equal(runOfRunEvaluations, 'no run');
+        assert.ok(runOfRun.includes(model.fsPath));
+    },
+
     async 'a new workspace folder is checked'() {
         const folder = vscode.Uri.joinPath(vscode.workspace.workspaceFolders![0].uri, '../three');
         assert.ok(vscode.workspace.updateWorkspaceFolders(2, 0, { uri: folder }));
@@ -99,11 +115,11 @@ const tests: Record<string, () => Promise<void>> = {
  */
 export async function run(): Promise<void> {
     console.log(`VS Code ${vscode.version}`);
-    for (const [name, test] of Object.entries(tests)) {
+    for(const [name, test] of Object.entries(tests)) {
         try {
             await test();
             console.log(`passed: ${name}`);
-        } catch (error) {
+        } catch(error) {
             console.error(`failed: ${name}`);
             throw error;
         }
@@ -138,9 +154,9 @@ async function append(file: vscode.Uri, text: string): Promise<vscode.TextDocume
  */
 async function messagesOf(file: vscode.Uri): Promise<string[]> {
     const end = Date.now() + TIMEOUT;
-    while (Date.now() < end) {
+    while(Date.now() < end) {
         const diagnostics = vscode.languages.getDiagnostics(file);
-        if (diagnostics.length > 0) {
+        if(diagnostics.length > 0) {
             return diagnostics.map(diagnostic => diagnostic.message);
         }
 

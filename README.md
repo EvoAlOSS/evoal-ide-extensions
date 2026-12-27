@@ -37,8 +37,8 @@ Open `src/evoal-vcs-extension` in VS Code and press `F5` to open a window with t
 | Command | Use |
 |---|---|
 | `npm run build` | Checks the types, copies the TextMate grammars and bundles the extension and the language server. |
-| `npm run lint` | Runs ESLint. |
-| `npm test` | Tests the search path, the command lines of the runs and the release scripts, without VS Code. |
+| `npm run lint` | Checks the types and runs ESLint. CI runs it, too. |
+| `npm test` | Tests the search path, the command lines of the runs, the run script, the check of the installation, the list of data files and the release scripts, without VS Code. |
 | `npm run test:vscode` | Tests the built extension in VS Code 1.116, which it downloads into `.vscode-test`. Without a screen, use `xvfb-run -a npm run test:vscode`. |
 | `npx changeset` | Asks for the text of a change and writes a change file, see [Versions and releases](#versions-and-releases). |
 | `npx vsce package --pre-release` | Builds the package `evoal-languages-<version>.vsix`. CI sets another version for its packages. |

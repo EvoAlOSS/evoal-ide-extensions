@@ -40,7 +40,8 @@ const WRONG = `module 'wrong' {
  * A `paths.env` whose `java` writes the DL files of its folder into one file, and its folder and its
  *   arguments into another one.
  */
-const PATHS_ENV = 'java() { cat *.dl > "$EVOAL_HOME/read.txt" 2> /dev/null; printf "%s\\n" "$PWD" "$@" > "$EVOAL_HOME/run.txt"; }\n';
+const PATHS_ENV = 'java() { cat *.dl > "$EVOAL_HOME/read.txt" 2> /dev/null;'
+                  + ' printf "%s\\n" "$PWD" "$@" > "$EVOAL_HOME/run.txt"; }\n';
 
 const extension = resolve(import.meta.dirname, '../..');
 const root = realpathSync(mkdtempSync(join(tmpdir(), 'evoal-')));
@@ -48,6 +49,7 @@ try {
     write('one/circle.dl', CIRCLE);
     write('one/wrong.dl', WRONG);
     write('one/search.ol', '');
+    write('one/model.mll', '');
     write('two/runs/search.ol', '');
     write('two/.vscode/settings.json', JSON.stringify({ 'evoal.search-path.main-file-directory': true }));
     write('three/wrong.dl', WRONG);

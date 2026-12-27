@@ -1,10 +1,11 @@
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
-import { afterAll, beforeAll, expect, test } from 'vitest';
+import { delimiter, join, resolve } from 'node:path';
 
-import { startRun } from '../src/run-process.js';
-import { ScriptBuilder } from '../src/script-builder.js';
+import { afterAll, beforeAll, describe, expect, test } from 'vitest';
+
+import { startRun } from '../src/run-process.ts';
+import { ScriptBuilder, type RunCommand } from '../src/script-builder.ts';
 
 /** The folder of the extension, with the run script. */
 const EXTENSION = resolve(import.meta.dirname, '..');
@@ -21,62 +22,148 @@ java() {
 
 let root: string;
 
+/** The file that the java of the temporary folder creates. */
+let javaMarker: string;
+
 beforeAll(() => {
-    root = realpathSync(mkdtempSync(join(tmpdir(), 'evoal run-')));
-    mkdirSync(join(root, 'my evoal/bin'), { recursive: true });
-    mkdirSync(join(root, 'my workspace'));
-    writeFileSync(join(root, 'my evoal/bin/paths.env'), PATHS_ENV);
+    const temporaryFolder = tmpdir();
+    const prefix = join(temporaryFolder, 'evoal run-');
+    const createdFolder = mkdtempSync(prefix);
+    root = realpathSync(createdFolder);
+    javaMarker = join(root, 'java started');
+    for(const folder of ['my evoal/bin', 'empty evoal', 'my workspace', 'bin']) {
+        const path = join(root, folder);
+        mkdirSync(path, { recursive: true });
+    }
+
+    const pathsEnv = join(root, 'my evoal/bin/paths.env');
+    writeFileSync(pathsEnv, PATHS_ENV);
+    // a java on the PATH that leaves a marker, for the runs that must not start java
+    const java = join(root, 'bin/java');
+    writeFileSync(java, `#!/bin/sh\ntouch '${javaMarker}'\n`);
+    chmodSync(java, 0o755);
 });
 
 afterAll(() => rmSync(root, { recursive: true, force: true }));
 
 /**
- * @param extension The folder of the extension, whose run script is called.
- * @returns What a run of the file in the workspace reports.
+ * @param home The installation of EvoAl below the temporary folder.
+ * @returns The evaluation of the file in the workspace, with the java of the temporary folder first
+ *   on the PATH.
  */
-async function outputOf(file: string, extension = EXTENSION): Promise<string> {
+function commandOf(file: string, home: string = 'my evoal'): RunCommand {
     const workspace = join(root, 'my workspace');
     const builder = new ScriptBuilder(EXTENSION, {
-        home: join(root, 'my evoal'),
+        home: join(root, home),
         searchPath: {},
         workspaceFolders: [workspace]
     });
-    const command = builder.buildEvalScript(join(workspace, file));
+    const filePath = join(workspace, file);
+    const command = builder.buildEvalScript(filePath);
+    expect(command).toBeDefined();
+    const javaFolder = join(root, 'bin');
+    const path = [javaFolder, process.env.PATH].join(delimiter);
+
+    return { ...command!, environment: { ...command!.environment, PATH: path } };
+}
+
+/**
+ * @returns What the run reports.
+ */
+async function outputOf(command: RunCommand): Promise<string> {
     const texts: string[] = [];
-    await startRun({ ...command, script: join(extension, 'bland_script.sh') }, text => texts.push(text));
+    await startRun(command, text => texts.push(text));
 
     return texts.join('');
 }
 
-test('a run reports its command, its output and its exit code, also for paths with spaces', async () => {
-    const output = await outputOf('search.ol');
+describe('given an installation whose java prints its folder and its arguments', () => {
+    test('a run reports its command, its output and its exit code, also for paths with spaces', async () => {
+        // given
+        const command = commandOf('search.ol');
 
-    const [command] = output.split('\n');
-    expect(command).toBe(`${join(EXTENSION, 'bland_script.sh')} '${root}/my workspace' -Bcore:main=heuristic-search-evaluation`
-                         + ` '-Boptimisation:optimisation-configuration-file=${root}/my workspace/search.ol'`
-                         + ' -Boptimisation:evaluation-iterations=10 -Boptimisation:evaluation-output-folder=output'
-                         + ` '-Bcore:search-path=${root}/my workspace'`);
-    expect(output).toContain(`folder <${root}/my workspace>\n`);
-    expect(output).toContain(`argument <${root}/my evoal/modules/>\n`);
-    expect(output).toContain(`argument <-Boptimisation:optimisation-configuration-file=${root}/my workspace/search.ol>\n`);
-    expect(output).toContain('to the standard error\n');
-    expect(output).toMatch(/\nExit code: 3\n$/);
+        // when
+        const output = await outputOf(command);
+
+        // then
+        const [line] = output.split('\n');
+        const script = join(EXTENSION, 'bland_script.sh');
+        expect(line).toBe(`${script} '${root}/my workspace'`
+                          + ' -Bcore:main=heuristic-search-evaluation'
+                          + ` '-Boptimisation:optimisation-configuration-file=${root}/my workspace/search.ol'`
+                          + ' -Boptimisation:evaluation-iterations=10 -Boptimisation:evaluation-output-folder=output'
+                          + ` '-Bcore:search-path=${root}/my workspace'`);
+        expect(output).toContain(`folder <${root}/my workspace>\n`);
+        expect(output).toContain(`argument <${root}/my evoal/modules/>\n`);
+        const configuration = `-Boptimisation:optimisation-configuration-file=${root}/my workspace/search.ol`;
+        expect(output).toContain(`argument <${configuration}>\n`);
+        expect(output).toContain('to the standard error\n');
+        expect(output).toMatch(/\nExit code: 3\n$/);
+    });
+
+    test('no shell reads the name of a file', async () => {
+        // given
+        const name = 'a $(echo b) `echo c` "d\' ;&.ol';
+        const command = commandOf(name);
+
+        // when
+        const output = await outputOf(command);
+
+        // then
+        const configuration = `-Boptimisation:optimisation-configuration-file=${root}/my workspace/${name}`;
+        expect(output).toContain(`argument <${configuration}>\n`);
+    });
 });
 
-test('no shell reads the name of a file', async () => {
-    const name = 'a $(echo b) `echo c` "d\' ;&.ol';
+describe('given a run script that cannot be started', () => {
+    test.each([
+        ['', 'ENOENT'],
+        // no folder, for which spawn throws the error
+        ['my evoal/bin/paths.env', 'ENOTDIR']
+    ])('the run reports it, with the extension in "%s"', async (extension, code) => {
+        // given
+        const command = commandOf('search.ol');
+        const script = join(root, extension, 'bland_script.sh');
 
-    const output = await outputOf(name);
+        // when
+        const output = await outputOf({ ...command, script });
 
-    expect(output).toContain(`argument <-Boptimisation:optimisation-configuration-file=${root}/my workspace/${name}>\n`);
+        // then
+        const failure = new RegExp(`\\nThe run cannot be started: .*${code}\\n$`);
+        expect(output).toMatch(failure);
+    });
 });
 
-test.each([
-    ['', 'ENOENT'],
-    // no folder, for which spawn throws the error
-    ['my evoal/bin/paths.env', 'ENOTDIR']
-])('a run that cannot be started is reported, with the extension in "%s"', async (extension, code) => {
-    const output = await outputOf('search.ol', join(root, extension));
+describe('given an installation without bin/paths.env', () => {
+    test('the run script stops with exit code 1 and names the file, and java does not start', async () => {
+        // given
+        const command = commandOf('search.ol', 'empty evoal');
 
-    expect(output).toMatch(new RegExp(`\\nThe run cannot be started: .*${code}\\n$`));
+        // when
+        const output = await outputOf(command);
+
+        // then
+        expect(output).toContain(`${root}/empty evoal/bin/paths.env cannot be read`);
+        expect(output).toMatch(/\nExit code: 1\n$/);
+        const javaStarted = existsSync(javaMarker);
+        expect(javaStarted).toBe(false);
+    });
+});
+
+describe('given no EVOAL_HOME', () => {
+    test('the run script stops with exit code 1 and names the setting, and java does not start', async () => {
+        // given
+        const command = commandOf('search.ol');
+        const environment = { ...command.environment };
+        delete environment.EVOAL_HOME;
+
+        // when
+        const output = await outputOf({ ...command, environment });
+
+        // then
+        expect(output).toContain('EVOAL_HOME is not set. Set evoal.home to the folder of the EvoAl installation.');
+        expect(output).toMatch(/\nExit code: 1\n$/);
+        const javaStarted = existsSync(javaMarker);
+        expect(javaStarted).toBe(false);
+    });
 });
