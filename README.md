@@ -96,4 +96,4 @@ The automation needs these settings:
 | GitLab, general settings | "Releases" is on. |
 | GitLab, protected tags | Only Maintainers create tags. |
 | GitHub | Actions are on, and the environment `marketplace` allows only tags. |
-| [Marketplace](https://marketplace.visualstudio.com/manage/publishers/evoal) | A policy under "Trusted Publishing" for the repository `EvoAlOSS/evoal-ide-extensions`, the workflow `publish.yml` and the environment `marketplace`, which covers both extensions. A new extension may need to be published once by hand before the policy covers it. |
+| [Marketplace](https://marketplace.visualstudio.com/manage/publishers/evoal) | A policy under "Trusted Publishing" for the repository `EvoAlOSS/evoal-ide-extensions`, the workflow `publish.yml` and the environment `marketplace`, which covers both extensions. It also covers a new extension of the publisher: the workflow published the first version of EvoAl Workbench. |
