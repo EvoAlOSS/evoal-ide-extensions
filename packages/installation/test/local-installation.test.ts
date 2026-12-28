@@ -272,3 +272,72 @@ describe('given a folder without a readable bin/paths.env', () => {
                              + ' installation.' + WHAT_TO_DO);
     });
 });
+
+describe('given a run in an installation', () => {
+    test('it starts the program in its folder with EVOAL_HOME and the variables of the run', async () => {
+        // given
+        const home = join(root, 'evoal');
+        const installation = new LocalInstallation(home, RUNS);
+        const run = {
+            program: 'bash',
+            arguments: ['-c', 'echo run'],
+            folder: root,
+            environment: { EVOAL_DEBUG: 'true' },
+            folders: [join(root, 'a file')]
+        };
+
+        // when
+        const launch = await installation.runLaunch(run);
+
+        // then
+        expect(launch).toEqual({
+            command: 'bash',
+            args: ['-c', 'echo run'],
+            environment: { ...process.env, EVOAL_HOME: home, EVOAL_DEBUG: 'true' },
+            folder: root,
+            description: home
+        });
+        expect('debuggerAddress' in launch).toBe(false);
+    });
+
+    test('a folder that is no installation keeps the run from starting', async () => {
+        // given
+        const home = join(root, 'not evoal');
+        const installation = new LocalInstallation(home, RUNS);
+        const run = { program: 'bash', arguments: [], folder: root, environment: {}, folders: [] };
+
+        // when
+        const launch = await installation.runLaunch(run);
+
+        // then
+        expect('problem' in launch && launch.problem).toContain('has no readable bin/paths.env');
+    });
+});
+
+describe('given the jars of an installation', () => {
+    test('an entry is read by the reader of the jars', async () => {
+        // given
+        const content = new TextEncoder().encode('module core;');
+        const installation = new LocalInstallation(join(root, 'evoal'), RUNS, () => Promise.resolve(content));
+
+        // when
+        const read = await installation.readJarEntry('/opt/evoal/lib/core.jar', 'core.dl');
+
+        // then
+        expect(read).toBe(content);
+    });
+
+    test('a missing entry and a missing reader say so', async () => {
+        // given
+        const withReader = new LocalInstallation(join(root, 'evoal'), RUNS, () => Promise.resolve(undefined));
+        const withoutReader = new LocalInstallation(join(root, 'evoal'), RUNS);
+
+        // when
+        const missingEntry = withReader.readJarEntry('core.jar', 'missing.dl');
+        const missingReader = withoutReader.readJarEntry('core.jar', 'core.dl');
+
+        // then
+        await expect(missingEntry).rejects.toThrow('The jar core.jar has no entry missing.dl.');
+        await expect(missingReader).rejects.toThrow('The entry core.dl of the jar core.jar cannot be read here.');
+    });
+});

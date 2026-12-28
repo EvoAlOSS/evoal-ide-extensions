@@ -1,6 +1,6 @@
-import { delimiter, extname, join } from 'node:path';
+import { delimiter, dirname, extname, join } from 'node:path';
 
-import type { RunSettings as LanguagesRunSettings } from '@evoal/languages-api';
+import type { RunSettings as LanguagesRunSettings, RunRequest } from '@evoal/languages-api';
 
 /**
  * The options of EvoAl that the runs set, each followed by its value. W6 replaces them with the
@@ -31,6 +31,9 @@ const OUTPUT_FOLDER = 'output';
 
 /** How often an evaluation repeats the search without `evoal.evaluations`. */
 const DEFAULT_EVALUATIONS = 10;
+
+/** The port on which the Java debugger of a run with `evoal.debug` listens, as the run script sets it. */
+export const DEBUG_PORT = 1044;
 
 /** The ids of the commands that run a file. */
 export type RunCommandId = 'evoal.runAlg' | 'evoal.runEval';
@@ -104,13 +107,22 @@ export interface SurrogateFiles {
 }
 
 /**
- * A call of the run script. Its arguments go to the script as they are, without a shell.
+ * A call of the run script, which the installation starts. Its arguments go to the script as they are,
+ *   without a shell.
  */
 export interface RunCommand {
     readonly script: string;
     /** The folder in which EvoAl starts, then the arguments of EvoAl. */
     readonly arguments: readonly string[];
-    readonly environment: NodeJS.ProcessEnv;
+    /** The variables that the run adds to the environment of the installation, `undefined` for one it must not have. */
+    readonly environment: Readonly<Record<string, string | undefined>>;
+    /**
+     * The folders that the run reads besides its start folder: the search path, the folder of the data
+     *   file and the folder of the run script, which an installation in a container mounts.
+     */
+    readonly folders: readonly string[];
+    /** The port of the Java debugger with `evoal.debug`. */
+    readonly debugPort?: number;
 }
 
 /**
@@ -200,24 +212,16 @@ export class ScriptBuilder {
             this.optional(OPTIONS.searchPath, joinedFolders)
         ];
         const evoalArguments = all.filter(argument => argument !== undefined);
-
-        return {
+        const dataFolder = this.surrogate.dataFile === undefined ? [] : [dirname(this.surrogate.dataFile)];
+        const command: RunCommand = {
             script: join(this.extensionFolder, 'bland_script.sh'),
             arguments: [startFolder, ...evoalArguments],
-            environment: this.environment()
+            // the run script starts the debugger if the variable exists, also one of VS Code
+            environment: { EVOAL_DEBUG: this.settings.debug ? 'true' : undefined },
+            folders: [...searchPath, ...dataFolder, this.extensionFolder]
         };
-    }
 
-    /**
-     * @returns The environment of the run script: the one of VS Code with the installation, and
-     *   `EVOAL_DEBUG` only with `evoal.debug`.
-     */
-    private environment(): NodeJS.ProcessEnv {
-        const environment: NodeJS.ProcessEnv = { ...process.env, EVOAL_HOME: this.settings.installation.home };
-        // the run script starts the debugger if the variable exists
-        delete environment.EVOAL_DEBUG;
-
-        return this.settings.debug ? { ...environment, EVOAL_DEBUG: 'true' } : environment;
+        return this.settings.debug ? { ...command, debugPort: DEBUG_PORT } : command;
     }
 
     /**
@@ -226,4 +230,21 @@ export class ScriptBuilder {
     private optional(prefix: string, value: string | undefined): string | undefined {
         return value ? prefix + value : undefined;
     }
+}
+
+/**
+ * @returns The call of the run script as a program for the installation, which starts in the start
+ *   folder of the run.
+ */
+export function runRequestOf(command: RunCommand): RunRequest {
+    const [startFolder] = command.arguments;
+    const request: RunRequest = {
+        program: command.script,
+        arguments: command.arguments,
+        folder: startFolder,
+        environment: command.environment,
+        folders: command.folders
+    };
+
+    return command.debugPort === undefined ? request : { ...request, debugPort: command.debugPort };
 }

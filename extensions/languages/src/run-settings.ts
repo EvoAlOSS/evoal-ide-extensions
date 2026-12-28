@@ -3,7 +3,9 @@ import { dirname } from 'node:path';
 import { URI } from 'langium';
 
 import { searchPathOf, searchPathSettingsOf } from '@evoal/language-node';
-import type { RunSettings, RunSettingsProblem } from '@evoal/languages-api';
+import type { RunInstallation, RunSettings, RunSettingsProblem } from '@evoal/languages-api';
+
+import type { InstallationSettings } from './installation-settings.js';
 
 /** The message if `evoal.home` is not set and the settings give no other reason. */
 const HOME_NOT_SET = 'evoal.home is not set. Set it to the folder of the EvoAl installation.';
@@ -16,14 +18,19 @@ const HOME_NOT_SET = 'evoal.home is not set. Set it to the folder of the EvoAl i
  *   order.
  * @param workspaceFolders The paths of the workspace folders on the disk.
  * @param filePath The file that runs.
- * @returns The run settings, or the first problem of the settings if `evoal.home` is not usable.
+ * @param installationSettings The installation that the settings choose, the folder of `evoal.home`
+ *   if not given.
+ * @returns The run settings, or the first problem of the settings if the installation in a folder has
+ *   no usable `evoal.home`.
  */
 export function runSettingsOf(values: readonly unknown[],
                               workspaceFolders: readonly string[],
-                              filePath: string): RunSettings | RunSettingsProblem {
-    const home = homeOf(values);
-    if('problem' in home) {
-        return home;
+                              filePath: string,
+                              installationSettings: InstallationSettings = { kind: 'folder' }):
+    RunSettings | RunSettingsProblem {
+    const installation = runInstallationOf(values, installationSettings);
+    if('problem' in installation) {
+        return installation;
     }
 
     const settings = searchPathSettingsOf(values);
@@ -32,7 +39,22 @@ export function runSettingsOf(values: readonly unknown[],
     const searchPath = searchPathOf({ ...settings, workspaceFolders: folders }, file);
     const startFolder = startFolderOf(settings.mainFileDirectory, folders, filePath);
 
-    return { installation: { kind: 'local', home: home.home }, searchPath, startFolder };
+    return { installation, searchPath, startFolder };
+}
+
+/**
+ * @returns The installation that runs: the image, or the folder of `evoal.home`, or why the folder is
+ *   not usable.
+ */
+function runInstallationOf(values: readonly unknown[],
+                           installationSettings: InstallationSettings): RunInstallation | RunSettingsProblem {
+    if(installationSettings.kind === 'docker') {
+        const { image, tag } = installationSettings;
+        return { kind: 'docker', image, tag };
+    }
+
+    const home = homeOf(values);
+    return 'problem' in home ? home : { kind: 'local', home: home.home };
 }
 
 /**

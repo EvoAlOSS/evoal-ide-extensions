@@ -68,10 +68,10 @@ describe('given the API of EvoAl Languages', () => {
 });
 
 describe('given the installation of a run', () => {
-    test('a local installation is known', () => {
-        // given
-        const installation = { kind: 'local', home: '/opt/evoal' };
-
+    test.each([
+        ['local', { kind: 'local', home: '/opt/evoal' }],
+        ['Docker', { kind: 'docker', image: 'ghcr.io/evoaloss/evoal', tag: 'nightly' }]
+    ])('a %s installation is known', (_, installation) => {
         // when
         const problem = installationKindProblemOf(installation);
 
@@ -81,13 +81,13 @@ describe('given the installation of a run', () => {
 
     test('an installation of an unknown kind asks to update the Workbench', () => {
         // given
-        const installation = { kind: 'docker' };
+        const installation = { kind: 'cluster' };
 
         // when
         const problem = installationKindProblemOf(installation);
 
         // then
-        expect(problem).toBe("EvoAl Languages names an installation of the kind 'docker', with which this version of"
+        expect(problem).toBe("EvoAl Languages names an installation of the kind 'cluster', with which this version of"
                              + ' EvoAl Workbench cannot run. Update EvoAl Workbench.');
     });
 });

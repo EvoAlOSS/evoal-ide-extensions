@@ -3,6 +3,7 @@ import { delimiter, join, resolve } from 'node:path';
 import { describe, expect, test } from 'vitest';
 
 import {
+    runRequestOf,
     ScriptBuilder,
     wrongFileMessageOf,
     type RunCommand,
@@ -114,7 +115,7 @@ describe('given an .ol file', () => {
         expect(command.arguments).toContain('-Boptimisation:evaluation-iterations=10');
     });
 
-    test('the environment names the installation, and the debugger only with evoal.debug', () => {
+    test('the debugger waits on its port only with evoal.debug, and a debugger variable of VS Code is removed', () => {
         // given
         const debuggingBuilder = builderOf({ debug: true });
 
@@ -123,9 +124,39 @@ describe('given an .ol file', () => {
         const debugged = commandOf('evoal.runEval', file, debuggingBuilder);
 
         // then
-        expect(normal.environment.EVOAL_HOME).toBe(HOME);
-        expect(normal.environment).not.toHaveProperty('EVOAL_DEBUG');
-        expect(debugged.environment.EVOAL_DEBUG).toBe('true');
+        expect(normal.environment).toEqual({ EVOAL_DEBUG: undefined });
+        expect(normal.debugPort).toBeUndefined();
+        expect(debugged.environment).toEqual({ EVOAL_DEBUG: 'true' });
+        expect(debugged.debugPort).toBe(1044);
+    });
+
+    test('the run uses the search path, the folder of the data file and the folder of the run script', () => {
+        // given
+        const builder = builderOf({}, SURROGATE);
+
+        // when
+        const command = commandOf('evoal.runAlg', file, builder);
+
+        // then
+        expect(command.folders).toEqual(['/ws/one', '/s', EXTENSION]);
+    });
+
+    test('the request starts the run script in the start folder', () => {
+        // given
+        const command = commandOf('evoal.runAlg', file, builderOf({ debug: true }));
+
+        // when
+        const request = runRequestOf(command);
+
+        // then
+        expect(request).toEqual({
+            program: join(EXTENSION, 'bland_script.sh'),
+            arguments: command.arguments,
+            folder: '/ws/one',
+            environment: { EVOAL_DEBUG: 'true' },
+            folders: ['/ws/one', EXTENSION],
+            debugPort: 1044
+        });
     });
 });
 

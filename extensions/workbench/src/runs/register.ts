@@ -12,7 +12,7 @@ import { installationKindProblemOf } from '../languages-api.js';
 import type { Services } from '../services.js';
 import { dataFilesIn } from './data-files.js';
 import { startRun } from './run-process.js';
-import { runs, ScriptBuilder, wrongFileMessageOf, type RunCommandId } from './script-builder.js';
+import { runRequestOf, runs, ScriptBuilder, wrongFileMessageOf, type RunCommandId } from './script-builder.js';
 
 /** The key of the data file of "Set Surrogate Folder" in the state of the workspace. */
 const DATA_FILE_KEY = 'dataFile';
@@ -94,10 +94,17 @@ async function runFile(context: vscode.ExtensionContext,
         return;
     }
 
-    const installationProblem = installationKindProblemOf(runSettings.installation)
-                                ?? await services.languages.installationProblemOf(runSettings.installation);
-    if(installationProblem !== undefined) {
-        void vscode.window.showErrorMessage(installationProblem);
+    const kindProblem = installationKindProblemOf(runSettings.installation);
+    if(kindProblem !== undefined) {
+        void vscode.window.showErrorMessage(kindProblem);
+        return;
+    }
+
+    // the installation checks itself and says how it starts the run, e.g. in a container
+    const request = runRequestOf(runCommand);
+    const launch = await services.languages.runLaunchOf(runSettings.installation, request);
+    if('problem' in launch) {
+        void vscode.window.showErrorMessage(launch.problem);
         return;
     }
 
@@ -111,7 +118,7 @@ async function runFile(context: vscode.ExtensionContext,
     }
 
     output.show(true);
-    await startRun(runCommand, text => output.append(text));
+    await startRun(launch, runCommand, text => output.append(text));
 }
 
 /**

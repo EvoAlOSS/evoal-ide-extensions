@@ -26,6 +26,8 @@ function installationWith(server: ServerLaunch | NoServer): EvoalInstallation {
         description: '/opt/evoal',
         problemForRuns: () => Promise.resolve(undefined),
         languageServer: () => Promise.resolve(server),
+        runLaunch: () => Promise.resolve({ problem: 'no runs in this test' }),
+        readJarEntry: () => Promise.reject(new Error('no jars in this test')),
         dispose: () => Promise.resolve()
     };
 }
@@ -147,5 +149,47 @@ describe('given the message about the bundled server', () => {
         // then
         expect(again).toBeUndefined();
         expect(otherReason).toBeDefined();
+    });
+});
+
+describe('given an installation that may work when tried again', () => {
+    test('the bundled server says that trying again may succeed', async () => {
+        // given
+        const installation = installationWith({ problem: 'Docker does not run.', canRetry: true });
+
+        // when
+        const choice = await serverOf(installation);
+
+        // then
+        expect(choice).toEqual({ source: 'bundled', reason: 'Docker does not run.', canRetry: true });
+    });
+
+    test('a problem that a change of the settings solves does not offer to try again', async () => {
+        // given
+        const installation = installationWith({ problem: 'The image has no language server.', canRetry: false });
+
+        // when
+        const choice = await serverOf(installation);
+
+        // then
+        expect(choice).toEqual({ source: 'bundled', reason: 'The image has no language server.' });
+    });
+});
+
+describe('given the server of an image', () => {
+    test('two containers of the same image are different servers', () => {
+        // given
+        const launchIn = (container: string): ServerChoice => ({
+            source: 'installation',
+            installation: 'ghcr.io/evoaloss/evoal:nightly',
+            launch: { kind: 'executable', command: 'docker', args: ['exec', '--interactive', container],
+                      otherProcessIds: true }
+        });
+
+        // when
+        const isSame = isSameServer(launchIn('c0ffee'), launchIn('decade'));
+
+        // then
+        expect(isSame).toBe(false);
     });
 });

@@ -111,3 +111,20 @@ describe('given the settings of the search path', () => {
         expect(elsewhere.startFolder).toBe('/elsewhere');
     });
 });
+
+describe('given the Docker image as the installation', () => {
+    test('a run names the image and its tag, and needs no evoal.home', () => {
+        // given
+        const docker = { kind: 'docker', image: 'ghcr.io/evoaloss/evoal', tag: 'nightly', command: 'docker' } as const;
+
+        // when
+        const settings = runSettingsOf([undefined], WORKSPACE_FOLDERS, FILE, docker);
+
+        // then
+        expect(settings).toEqual({
+            installation: { kind: 'docker', image: 'ghcr.io/evoaloss/evoal', tag: 'nightly' },
+            searchPath: ['/ws/two'],
+            startFolder: '/ws/two'
+        });
+    });
+});

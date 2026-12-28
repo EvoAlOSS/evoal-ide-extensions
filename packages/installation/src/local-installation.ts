@@ -3,7 +3,15 @@ import { constants } from 'node:fs';
 import { access, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import type { EvoalInstallation, NoServer, ServerLaunch } from './installation.js';
+import type {
+    EvoalInstallation,
+    InstallationProblem,
+    JarReader,
+    NoServer,
+    RunLaunch,
+    RunRequest,
+    ServerLaunch
+} from './installation.js';
 
 /** What a message says to do about a folder that is no installation. */
 const WHAT_TO_DO = 'Set evoal.home to the folder of the EvoAl installation.';
@@ -41,9 +49,11 @@ export class LocalInstallation implements EvoalInstallation {
     /**
      * @param home The folder of the installation, with `~` resolved.
      * @param nodeRuns The check whether the Node.js of the installation runs on this system.
+     * @param readJar Reads the jars of the installation, which only the extension that shows them needs.
      */
     constructor(readonly home: string,
-                private readonly nodeRuns: NodeCheck = runsNodeVersion) {
+                private readonly nodeRuns: NodeCheck = runsNodeVersion,
+                private readonly readJar?: JarReader) {
     }
 
     get description(): string {
@@ -93,6 +103,41 @@ export class LocalInstallation implements EvoalInstallation {
         }
 
         return { kind: 'node-module', runtime, module };
+    }
+
+    /**
+     * @returns The program in its start folder, with the environment of this process, `EVOAL_HOME` and
+     *   the variables of the run. A local run needs no other folders, and its debugger listens on the
+     *   port of the request.
+     */
+    async runLaunch(run: RunRequest): Promise<RunLaunch | InstallationProblem> {
+        const problem = await this.problemForRuns();
+        if(problem !== undefined) {
+            return { problem };
+        }
+
+        const environment = { ...process.env, EVOAL_HOME: this.home, ...run.environment };
+
+        return {
+            command: run.program,
+            args: [...run.arguments],
+            environment,
+            folder: run.folder,
+            description: this.home
+        };
+    }
+
+    async readJarEntry(jar: string, entry: string): Promise<Uint8Array> {
+        if(this.readJar === undefined) {
+            throw new Error(`The entry ${entry} of the jar ${jar} cannot be read here.`);
+        }
+
+        const content = await this.readJar(jar, entry);
+        if(content === undefined) {
+            throw new Error(`The jar ${jar} has no entry ${entry}.`);
+        }
+
+        return content;
     }
 
     async dispose(): Promise<void> {

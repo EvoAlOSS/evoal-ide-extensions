@@ -28,8 +28,9 @@ if [ ${EVOAL_VM+x} ]; then
   LOCAL_JVM_ARGUMENTS+=( "${EVOAL_VM[@]}" )
 fi
 
+# EVOAL_DEBUG_ADDRESS is *:1044 in a container, whose port 1044 alone the host cannot reach
 if [ ${EVOAL_DEBUG+x} ]; then
-  LOCAL_JVM_ARGUMENTS+=( "-agentlib:jdwp=transport=dt_socket,server=y,suspend=y,address=1044" )
+  LOCAL_JVM_ARGUMENTS+=( "-agentlib:jdwp=transport=dt_socket,server=y,suspend=y,address=${EVOAL_DEBUG_ADDRESS:-1044}" )
 fi
 
 ADDITIONAL_ARGUMENTS=("$@")

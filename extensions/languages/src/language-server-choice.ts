@@ -7,7 +7,7 @@ import type { RunSettingsProblem } from '@evoal/languages-api';
  */
 export type ServerChoice = InstallationServer | BundledServer;
 
-/** The language server of the installation in `evoal.home`. */
+/** The language server of the installation, in `evoal.home` or in the Docker image. */
 export interface InstallationServer {
     readonly source: 'installation';
     readonly launch: ServerLaunch;
@@ -20,7 +20,15 @@ export interface BundledServer {
     readonly source: 'bundled';
     /** Why the editor does not use the server of the installation, as a message for the user. */
     readonly reason: string;
+    /**
+     * Whether trying again may succeed without a change of the settings, e.g. after Docker was started,
+     *   so that the message offers it every time.
+     */
+    readonly canRetry?: boolean;
 }
+
+/** The button of the message about the bundled server that tries the installation again. */
+export const TRY_AGAIN = 'Try Again';
 
 /** The key in the global state of the reasons whose message the user has seen. */
 export const SHOWN_REASONS_KEY = 'bundledServerReasons';
@@ -32,7 +40,7 @@ export const OPEN_SETTINGS = 'Open Settings';
  * Chooses the language server of the editor. It does not use VS Code, so that its tests run without
  *   it.
  *
- * @param installation The installation in `evoal.home`, or why the setting names none.
+ * @param installation The installation of the settings, or why they name none.
  * @returns The server of the installation if it has one that can start, otherwise the bundled server
  *   and the reason.
  */
@@ -43,7 +51,8 @@ export async function serverOf(installation: EvoalInstallation | RunSettingsProb
 
     const server = await installation.languageServer();
     if('problem' in server) {
-        return { source: 'bundled', reason: server.problem };
+        return server.canRetry ? { source: 'bundled', reason: server.problem, canRetry: true }
+                               : { source: 'bundled', reason: server.problem };
     }
 
     return { source: 'installation', launch: server, installation: installation.description };

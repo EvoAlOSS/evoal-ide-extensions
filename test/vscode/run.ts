@@ -2,8 +2,9 @@
  * Tests the built extensions EvoAl Languages and EvoAl Workbench together in VS Code: creates a
  *   workspace of two folders, an installation of EvoAl with one small jar and a language server, and an
  *   installation without a language server, one whose server does not start and a folder that is no
- *   installation in a temporary folder,
- *   downloads VS Code into `.vscode-test/` if it is not there, and runs `suite.ts` in it.
+ *   installation in a temporary folder, and a fake Docker whose images are these installations
+ *   (`fake-docker.ts`), downloads VS Code into `.vscode-test/` if it is not there, and runs `suite.ts`
+ *   in it.
  *
  * Usage: node test/vscode/run.ts   (at the root, after `npm run build`, needs a screen, e.g. the one of
  *   `xvfb-run`)
@@ -96,6 +97,8 @@ try {
     }));
     await writeJar('home/modules/shapes.jar', 'de/x/shapes.dl', SHAPES);
     await writeJar('no server/modules/shapes.jar', 'de/x/shapes.dl', SHAPES);
+    mkdirSync(join(root, 'shared'));
+    await writeFakeDocker();
 
     const suite = join(root, 'suite.cjs');
     await build({
@@ -114,6 +117,28 @@ try {
     });
 } finally {
     rmSync(root, { recursive: true, force: true });
+}
+
+/**
+ * Writes the fake Docker `fake-docker` and its images below the temporary folder: `evoal-fake:nightly` is
+ *   the installation `home`, `evoal-fake:old` the same as EvoAl 2026.4.0.
+ */
+async function writeFakeDocker(): Promise<void> {
+    const script = join(root, 'fake-docker.cjs');
+    await build({
+        bundle: true,
+        entryPoints: [join(import.meta.dirname, 'fake-docker.ts')],
+        format: 'cjs',
+        outfile: script,
+        platform: 'node'
+    });
+    const home = join(root, 'home');
+    write('docker/images.json', JSON.stringify({
+        'evoal-fake:nightly': { home, version: 'nightly' },
+        'evoal-fake:old': { home, version: '2026.4.0' }
+    }));
+    write('fake-docker', `#!/bin/sh\nexec "${process.execPath}" "${script}" "${join(root, 'docker')}" "$@"\n`);
+    chmodSync(join(root, 'fake-docker'), 0o755);
 }
 
 /**

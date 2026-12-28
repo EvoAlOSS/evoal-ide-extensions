@@ -10,7 +10,7 @@ export interface ExtensionVersions {
 }
 
 /** The kinds of installation that this version of the Workbench runs with. */
-const KNOWN_INSTALLATION_KINDS: readonly string[] = ['local'];
+const KNOWN_INSTALLATION_KINDS: readonly string[] = ['local', 'docker'];
 
 /** Why the Workbench cannot use the API of EvoAl Languages. */
 export interface ApiProblem {

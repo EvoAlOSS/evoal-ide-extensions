@@ -53,7 +53,7 @@
     "capabilities": {
         "untrustedWorkspaces": {
             "supported": false,
-            "description": "The editor starts the language server of the installation in evoal.home and reads the search path from the settings of the workspace."
+            "description": "The editor starts the language server of the installation, in evoal.home or in the Docker image, and reads the search path from the settings of the workspace."
         },
         "virtualWorkspaces": {
             "supported": false,
@@ -113,14 +113,59 @@
                 "configuration": "./language-configuration.json"
             }
         ],
+        "commands": [
+            {
+                "command": "evoal.chooseDockerTag",
+                "title": "Choose Docker Image Tag",
+                "category": "EvoAl"
+            },
+            {
+                "command": "evoal.updateDockerImage",
+                "title": "Update Docker Image",
+                "category": "EvoAl"
+            }
+        ],
         "configuration": {
             "type": "object",
             "title": "EvoAl Languages",
             "properties": {
+                "evoal.installation": {
+                    "type": "string",
+                    "enum": [
+                        "folder",
+                        "docker"
+                    ],
+                    "enumDescriptions": [
+                        "The EvoAl installation in the folder of `evoal.home`.",
+                        "The EvoAl image of `evoal.docker.image` and `evoal.docker.tag`: the language server and the runs work in containers, VS Code stays on this computer. Needs Docker."
+                    ],
+                    "default": "folder",
+                    "markdownDescription": "The EvoAl installation with which the editor checks files and EvoAl Workbench runs them: an installation in a folder (`evoal.home`) or the EvoAl image of Docker (`evoal.docker.image`, `evoal.docker.tag`), the quickest way to try EvoAl."
+                },
                 "evoal.home": {
                     "type": "string",
                     "default": "~/bin/evoal",
-                    "markdownDescription": "The folder of the EvoAl installation, version 2027.4.0 or later. Give an absolute path or one that starts with `~`, your home folder. The editor uses the language server of the installation, so that it checks files as the runs do, and its own one if the installation has none."
+                    "markdownDescription": "The folder of the EvoAl installation, version 2027.4.0 or later, with `evoal.installation` set to `folder`. Give an absolute path or one that starts with `~`, your home folder. The editor uses the language server of the installation, so that it checks files as the runs do, and its own one if the installation has none."
+                },
+                "evoal.docker.image": {
+                    "type": "string",
+                    "default": "ghcr.io/evoaloss/evoal",
+                    "markdownDescription": "The EvoAl image without its tag, with `evoal.installation` set to `docker`, e.g. the public image `ghcr.io/evoaloss/evoal` or an image built on this computer."
+                },
+                "evoal.docker.tag": {
+                    "type": "string",
+                    "default": "latest",
+                    "examples": [
+                        "latest",
+                        "nightly",
+                        "2027.4.0"
+                    ],
+                    "markdownDescription": "The tag of `evoal.docker.image`: `latest` for the newest release, `nightly` for the nightly build of the next release, or a release such as `2027.4.0`. The editor and the runs need EvoAl 2027.4.0 or later. The command **EvoAl: Choose Docker Image Tag** lists the tags, and the editor offers once a day to update `latest` and `nightly`."
+                },
+                "evoal.docker.command": {
+                    "type": "string",
+                    "default": "docker",
+                    "markdownDescription": "The Docker command, with `evoal.installation` set to `docker`. The folders of the workspace are mounted at their paths into the containers, which only Docker on Linux and macOS and in WSL supports."
                 },
                 "evoal.search-path.folders": {
                     "type": "array",

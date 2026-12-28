@@ -4,17 +4,16 @@
 
 It needs [EvoAl Languages](https://marketplace.visualstudio.com/items?itemName=evoal.evoal-languages), the editor for EvoAl's languages, which VS Code installs along with it. EvoAl Languages has the settings of the installation and the search path, which the runs use.
 
-**This is a preview for EvoAl 2027.4.0 or later**, which is not released yet. Use it with a [development build of EvoAl](https://evoal.de/docs/user/installation/#development-builds).
+**This is a preview for EvoAl 2027.4.0 or later**, which is not released yet. Use it with a [development build of EvoAl](https://evoal.de/docs/user/installation/#development-builds) or with the image `nightly` of Docker.
 
 ## Getting Started
 
-1. Install [EvoAl](https://evoal.de/docs/user/installation/#evoal-installation), version 2027.4.0 or later or a development build, and Java 25.
-2. Set `evoal.home` to the folder of the EvoAl installation, a setting of EvoAl Languages.
-3. Open a `.ol`, `.mll` or `.generator` file and click "Run" in the status bar.
+1. Choose the EvoAl installation in the settings of EvoAl Languages: with Docker, set `evoal.installation` to `docker` and `evoal.docker.tag` to `nightly`. Otherwise install [EvoAl](https://evoal.de/docs/user/installation/#evoal-installation), version 2027.4.0 or later or a development build, and Java 25, and set `evoal.home` to its folder.
+2. Open a `.ol`, `.mll` or `.generator` file and click "Run" in the status bar.
 
 ## Known Limits
 
-- Runs need `bash` and Java. They do not work in VS Code on Windows itself, nor in VS Code for the web.
+- Runs with an installation in a folder need `bash` and Java. Runs do not work in VS Code on Windows itself, with neither installation, nor in VS Code for the web. In WSL, they work.
 - There is no command that stops a run.
 - The extension needs a trusted workspace, since it runs EvoAl with the files of the workspace.
 - The versions of EvoAl Workbench and EvoAl Languages have to fit. If they do not, the commands say which one to update.
@@ -24,10 +23,10 @@ It needs [EvoAl Languages](https://marketplace.visualstudio.com/items?itemName=e
 | Setting | Default | Meaning |
 |---|---|---|
 | `evoal.logging` | `ERROR` | The logging level of a run. |
-| `evoal.debug` | off | A run waits for a Java debugger on port 1044. |
+| `evoal.debug` | off | A run waits for a Java debugger, on port 1044 or, with the image, on the port that the output names. |
 | `evoal.evaluations` | 10 | How often "Run Evaluations" repeats a search. |
 
-`evoal.home` and the settings `evoal.search-path.*` belong to EvoAl Languages, whose README describes them.
+The settings of the installation, `evoal.installation`, `evoal.home` and `evoal.docker.*`, and the settings `evoal.search-path.*` belong to EvoAl Languages, whose README describes them.
 
 ## Commands
 
@@ -48,9 +47,11 @@ EvoAl always searches imported files first in the folder in which it starts. Wit
 - With `evoal.search-path.ignore-root`, a run still searches the workspace folder.
 - If no workspace folder contains a file, a run finds the files next to it, but the editor reports them as missing.
 
-A run first saves the changed EvoAl files, also the imported ones. If a file cannot be saved, the run does not start. A run does not start either if `evoal.home` is no EvoAl installation, that is a folder without `bin/paths.env`. EvoAl Languages checks this, and the message names the folder.
+A run first saves the changed EvoAl files, also the imported ones. If a file cannot be saved, the run does not start. A run does not start either if `evoal.home` is no EvoAl installation, that is a folder without `bin/paths.env`, or if the image cannot be used, for example since Docker does not run. EvoAl Languages checks this, and the message says why.
 
-The output channel "EvoAl Output" shows the command, the output while EvoAl works, and the exit code at the end. The settings are read when a run starts.
+With the image, each run works in a container of its own, which Docker removes at its end. The folder in which the run starts, the search path, the folder of the data file and the run script of this extension are mounted at their own paths, so the paths in the configuration and in the output are the ones on your computer, and the results belong to your user. With `evoal.debug`, the debugger port of the container is published on `127.0.0.1` with a free port, which the output names. Attach the Java debugger to it.
+
+The output channel "EvoAl Output" shows the command, the installation, the output while EvoAl works, and the exit code at the end. The settings are read when a run starts.
 
 The extension starts when a file in the language mode of `.ol`, `.mll` or `.generator` files opens, or when one of its commands runs. A file that `files.associations` puts into another language mode does not show "Run" in the status bar, but the commands still run it by its file extension.
 

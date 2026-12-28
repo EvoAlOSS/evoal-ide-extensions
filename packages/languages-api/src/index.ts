@@ -30,13 +30,13 @@ export interface ApiVersion {
 }
 
 /** The version of the API in this package. */
-export const LANGUAGES_API_VERSION: ApiVersion = { major: 1, minor: 1 };
+export const LANGUAGES_API_VERSION: ApiVersion = { major: 1, minor: 2 };
 
 /**
  * The installation of EvoAl that runs a file. A user of the API answers a `kind` that it does not know
  *   with a message, so that a new kind of installation is an addition.
  */
-export type RunInstallation = LocalRunInstallation;
+export type RunInstallation = LocalRunInstallation | DockerRunInstallation;
 
 /**
  * An installation in a folder on the disk.
@@ -45,6 +45,55 @@ export interface LocalRunInstallation {
     readonly kind: 'local';
     /** The folder of the installation, `evoal.home` with a leading `~` resolved. */
     readonly home: string;
+}
+
+/**
+ * The Docker image as the installation, whose runs work in containers. Since 1.2.
+ */
+export interface DockerRunInstallation {
+    readonly kind: 'docker';
+    /** The image without tag, `evoal.docker.image`. */
+    readonly image: string;
+    /** The tag of the image, `evoal.docker.tag`. */
+    readonly tag: string;
+}
+
+/**
+ * A program that runs in the installation, e.g. the run script of EvoAl Workbench. Since 1.2.
+ */
+export interface RunRequest {
+    /** The program, e.g. `bash`. */
+    readonly program: string;
+    readonly arguments: readonly string[];
+    /** The folder in which the program starts. */
+    readonly folder: string;
+    /**
+     * The variables that the run adds to the environment of the installation, `undefined` for one that it
+     *   must not have.
+     */
+    readonly environment: Readonly<Record<string, string | undefined>>;
+    /** The folders that the run reads or writes besides its start folder, e.g. those of the search path. */
+    readonly folders: readonly string[];
+    /** The port on which the Java debugger of the run listens, if the run waits for one. */
+    readonly debugPort?: number;
+}
+
+/**
+ * How a run starts, which the caller spawns without a shell. Since 1.2.
+ */
+export interface RunLaunch {
+    readonly command: string;
+    readonly args: readonly string[];
+    readonly environment: Readonly<Record<string, string | undefined>>;
+    /** The folder in which the process starts. */
+    readonly folder: string;
+    /** The installation that runs, e.g. its folder or the image with its version and digest, for the output. */
+    readonly description: string;
+    /**
+     * Says where the Java debugger attaches once the run has started, if it differs from the port of the
+     *   request, e.g. the port that a container publishes.
+     */
+    debuggerAddress?(signal: AbortSignal): Promise<string | undefined>;
 }
 
 /**
@@ -84,4 +133,14 @@ export interface EvoalLanguagesApi {
      *   `undefined` if a run can start.
      */
     installationProblemOf(installation: RunInstallation): Promise<string | undefined>;
+
+    /**
+     * Gives the call of a program in an installation, after the check of {@link installationProblemOf}, so
+     *   that the check and the call use the same installation. Since 1.2.
+     *
+     * @param installation The installation of the run settings of the file that runs.
+     * @param run The program, its arguments, its start folder and the folders that it uses.
+     * @returns How the run starts, or what keeps it from starting, as a message for the user.
+     */
+    runLaunchOf(installation: RunInstallation, run: RunRequest): Promise<RunLaunch | RunSettingsProblem>;
 }

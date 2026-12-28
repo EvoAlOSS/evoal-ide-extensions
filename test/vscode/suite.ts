@@ -2,7 +2,7 @@
  * The tests that run in VS Code with the workspace of `run.ts`.
  */
 import * as assert from 'node:assert/strict';
-import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { setTimeout } from 'node:timers/promises';
@@ -178,6 +178,110 @@ const tests: Record<string, () => Promise<void>> = {
         await setTimeout(SETTLE_TIME);
 
         assert.match(messages[0], /'spiral'/);
+    },
+
+    async 'with the image, the editor uses its language server in a container and sends no process id'() {
+        const { docker, root, startsFile } = dockerFiles();
+        rmSync(startsFile, { force: true });
+
+        // the server in the container reads the jars of the image, whatever evoal.home says, see the next test
+        await useImage(root, 'nightly', join(root, 'no installation'));
+        const messages = await messagesOf(await newWrongFile('image.dl'));
+
+        assert.match(messages[0], /'spiral'/);
+        const starts = readFileSync(startsFile, 'utf-8');
+        assert.match(starts, /language-server\/main\.cjs --stdio$/m);
+        assert.equal(readFileSync(join(docker, 'process-ids.txt'), 'utf-8').trim().split('\n').at(-1), 'null');
+        const [container] = callsOf(docker, 'run', '--detach').slice(-1);
+        const one = fileOf('one', '').fsPath;
+        assert.ok(container.some(arg => arg.includes(`source=${one},target=${one}`)));
+    },
+
+    async 'with the image, go to definition reads a file of a jar of the image in the container'() {
+        const { docker } = dockerFiles();
+        const example = await vscode.workspace.openTextDocument(fileOf('one', 'circle.dl'));
+        const name = example.positionAt(example.getText().indexOf("'shape'") + 1);
+
+        const definitions = await vscode.commands.executeCommand<(vscode.Location | vscode.LocationLink)[]>(
+            'vscode.executeDefinitionProvider', example.uri, name);
+        // none if the server got evoal.home, which names no installation, instead of the home of the image
+        assert.equal(definitions.length, 1);
+        const [definition] = definitions;
+        const target = 'targetUri' in definition ? definition.targetUri : definition.uri;
+        // another URI of the same entry, since VS Code keeps the document that an earlier test opened
+        const document = await vscode.workspace.openTextDocument(target.with({ fragment: 'image' }));
+
+        assert.match(document.getText(), /^module 'de\.x\.shapes'/);
+        assert.ok(callsOf(docker, 'exec').some(call => call.includes('unzip')));
+    },
+
+    async 'with the image, a run runs in a container of its own with its folders'() {
+        const { docker, home } = dockerFiles();
+        writeFileSync(join(home, 'run.txt'), 'no run');
+        const file = fileOf('one', 'search.ol');
+
+        await vscode.commands.executeCommand('evoal.runAlg', file);
+
+        const [folder] = readFileSync(join(home, 'run.txt'), 'utf-8').split('\n');
+        assert.equal(folder, dirname(file.fsPath));
+        const [run] = callsOf(docker, 'run', '--rm').slice(-1);
+        assert.ok(run.includes('--workdir') && run.includes(dirname(file.fsPath)));
+        assert.ok(run.some(arg => arg.startsWith('type=bind,source=') && arg.includes('extensions/workbench')));
+        assert.ok(run.includes(`EVOAL_HOME=${home}`));
+    },
+
+    async 'with the image, a run with evoal.debug publishes the port of the debugger on the loopback'() {
+        const { docker } = dockerFiles();
+        const config = vscode.workspace.getConfiguration('evoal');
+
+        await config.update('debug', true, vscode.ConfigurationTarget.Workspace);
+        await vscode.commands.executeCommand('evoal.runAlg', fileOf('one', 'search.ol'));
+        await config.update('debug', undefined, vscode.ConfigurationTarget.Workspace);
+
+        const [run] = callsOf(docker, 'run', '--rm').slice(-1);
+        assert.ok(run.includes('127.0.0.1::1044'));
+        assert.ok(run.includes('EVOAL_DEBUG_ADDRESS=*:1044'));
+        // the question for the port starts with the run, and the fake Docker logs it once it runs
+        await eventually(() => callsOf(docker, 'port').length > 0);
+    },
+
+    async 'with the image, a new folder of the search path gets a new container, and the old one is removed'() {
+        const { docker, root } = dockerFiles();
+        const config = vscode.workspace.getConfiguration('evoal');
+        const shared = join(root, 'shared');
+        const containersBefore = callsOf(docker, 'run', '--detach').length;
+
+        await config.update('search-path.folders', [shared], vscode.ConfigurationTarget.Workspace);
+        await setTimeout(SETTLE_TIME);
+        await messagesOf(await newWrongFile('shared.dl'));
+        await config.update('search-path.folders', undefined, vscode.ConfigurationTarget.Workspace);
+        await setTimeout(SETTLE_TIME);
+
+        const containers = callsOf(docker, 'run', '--detach');
+        assert.ok(containers.length >= containersBefore + 2);
+        assert.ok(containers[containersBefore].some(arg => arg.includes(`source=${shared},target=${shared}`)));
+        assert.equal(containerFiles(docker).length, 1);
+    },
+
+    async 'an image before EvoAl 2027.4.0 gets the bundled server, and the folder again removes the container'() {
+        const { docker, root, home, startsFile } = dockerFiles();
+        rmSync(startsFile, { force: true });
+
+        await useImage(root, 'old');
+        const messages = await messagesOf(await newWrongFile('old.dl'));
+        const startedInstallationServer = existsSync(startsFile);
+        const config = vscode.workspace.getConfiguration('evoal');
+        await config.update('home', home, vscode.ConfigurationTarget.Workspace);
+        for(const setting of ['installation', 'docker.tag', 'docker.image', 'docker.command']) {
+            await config.update(setting, undefined, vscode.ConfigurationTarget.Workspace);
+        }
+
+        await setTimeout(SETTLE_TIME);
+        await messagesOf(await newWrongFile('folder-again.dl'));
+
+        assert.match(messages[0], /'spiral'/);
+        assert.ok(!startedInstallationServer);
+        assert.equal(containerFiles(docker).length, 0);
     }
 };
 
@@ -205,6 +309,67 @@ function fileOf(folderName: string, path: string): vscode.Uri {
     assert.ok(folder);
 
     return vscode.Uri.joinPath(folder.uri, path);
+}
+
+/**
+ * @returns The files of the fake Docker of `run.ts`: its folder, the temporary folder, the installation
+ *   of the image and the file in which its Node.js notes each start of the language server.
+ */
+function dockerFiles(): { docker: string, root: string, home: string, startsFile: string } {
+    // not from evoal.home, which a test changes while it uses the image
+    const folderOne = dirname(fileOf('one', 'wrong.dl').fsPath);
+    const root = dirname(folderOne);
+    const home = join(root, 'home');
+
+    return { docker: join(root, 'docker'), root, home, startsFile: join(home, 'server-started.txt') };
+}
+
+/**
+ * Chooses the image of the fake Docker with this tag as the installation, the kind of installation
+ *   last, so that the server in the container starts once, and waits for the server.
+ *
+ * @param home Becomes `evoal.home` before the server in the container starts, if it is given.
+ */
+async function useImage(root: string, tag: string, home?: string): Promise<void> {
+    const config = vscode.workspace.getConfiguration('evoal');
+    await config.update('docker.command', join(root, 'fake-docker'), vscode.ConfigurationTarget.Workspace);
+    await config.update('docker.image', 'evoal-fake', vscode.ConfigurationTarget.Workspace);
+    await config.update('docker.tag', tag, vscode.ConfigurationTarget.Workspace);
+    if(home !== undefined) {
+        await config.update('home', home, vscode.ConfigurationTarget.Workspace);
+        await setTimeout(SETTLE_TIME);
+    }
+
+    await config.update('installation', 'docker', vscode.ConfigurationTarget.Workspace);
+    await setTimeout(SETTLE_TIME);
+}
+
+/**
+ * @returns The calls of the fake Docker whose arguments start with the words, in their order.
+ */
+function callsOf(docker: string, ...words: string[]): string[][] {
+    const lines = readFileSync(join(docker, 'calls.txt'), 'utf-8').split('\n').filter(line => line !== '');
+    const calls = lines.map(line => JSON.parse(line) as string[]);
+
+    return calls.filter(call => words.every((word, i) => call[i] === word));
+}
+
+/**
+ * Waits until the check holds, at most {@link TIMEOUT}.
+ */
+async function eventually(check: () => boolean): Promise<void> {
+    const end = Date.now() + TIMEOUT;
+    while(!check()) {
+        assert.ok(Date.now() < end, `The check does not hold after ${TIMEOUT} ms.`);
+        await setTimeout(100);
+    }
+}
+
+/**
+ * @returns The containers of the fake Docker that have not been removed.
+ */
+function containerFiles(docker: string): string[] {
+    return readdirSync(docker).filter(name => name.endsWith('.container'));
 }
 
 /**
