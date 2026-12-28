@@ -66,9 +66,10 @@ const tests: Record<string, () => Promise<void>> = {
     async 'a run starts in the folder that the settings of its workspace folder say'() {
         const home = vscode.workspace.getConfiguration('evoal').get<string>('home', '');
         const folderOfRun = async (file: vscode.Uri) => {
-            await vscode.commands.executeCommand('evoal.runAlg', file);
-            const [folder, ...args] = readFileSync(join(home, 'run.txt'), 'utf-8').split('\n');
-            assert.ok(args.includes(`-Boptimisation:optimisation-configuration-file=${file.fsPath}`));
+            await runTask(() => vscode.commands.executeCommand('evoal.runAlg', file));
+            const [folder, command, runFile] = readFileSync(join(home, 'run.txt'), 'utf-8').split('\n');
+            assert.equal(command, 'run');
+            assert.equal(runFile, file.fsPath);
 
             return folder;
         };
@@ -84,7 +85,7 @@ const tests: Record<string, () => Promise<void>> = {
         const main = await append(fileOf('one', 'search.ol'), '// changed main file\n');
         const imported = await append(fileOf('one', 'circle.dl'), '// changed imported file\n');
 
-        await vscode.commands.executeCommand('evoal.runAlg', main.uri);
+        await runTask(() => vscode.commands.executeCommand('evoal.runAlg', main.uri));
 
         assert.match(readFileSync(main.uri.fsPath, 'utf-8'), /changed main file/);
         assert.match(readFileSync(join(home, 'read.txt'), 'utf-8'), /changed imported file/);
@@ -98,7 +99,7 @@ const tests: Record<string, () => Promise<void>> = {
         writeFileSync(file.uri.fsPath, '// a longer text that another program has written\n');
         writeFileSync(join(home, 'run.txt'), 'no run');
 
-        await vscode.commands.executeCommand('evoal.runAlg', file.uri);
+        await runTask(() => vscode.commands.executeCommand('evoal.runAlg', file.uri));
 
         assert.ok(file.isDirty);
         assert.equal(readFileSync(join(home, 'run.txt'), 'utf-8'), 'no run');
@@ -113,13 +114,79 @@ const tests: Record<string, () => Promise<void>> = {
         const model = fileOf('one', 'model.mll');
         writeFileSync(runFile, 'no run');
 
+        // no task starts, so there is no end of one to wait for
         await vscode.commands.executeCommand('evoal.runEval', model);
+        await setTimeout(SETTLE_TIME);
         const runOfRunEvaluations = readFileSync(runFile, 'utf-8');
-        await vscode.commands.executeCommand('evoal.runAlg', model);
+        await runTask(() => vscode.commands.executeCommand('evoal.runAlg', model));
         const runOfRun = readFileSync(runFile, 'utf-8');
 
         assert.equal(runOfRunEvaluations, 'no run');
         assert.ok(runOfRun.includes(model.fsPath));
+    },
+
+    async 'the run button offers the tasks of the file of the editor, with only the file, the output and the runs'() {
+        const offeredFor = async (file: vscode.Uri) => {
+            await vscode.window.showTextDocument(file);
+            const tasks = await vscode.tasks.fetchTasks({ type: 'evoal' });
+            return tasks.filter(task => task.source === 'EvoAl').map(task => [task.name, task.definition]);
+        };
+
+        const one = await offeredFor(fileOf('one', 'search.ol'));
+        const two = await offeredFor(fileOf('two', 'runs/search.ol'));
+
+        // relative to the workspace folder, so that a copy in tasks.json works on every computer
+        assert.deepEqual(one, [
+            ['Run search.ol', { type: 'evoal', file: 'search.ol', output: 'output' }],
+            ['Run Evaluations search.ol', { type: 'evoal', file: 'search.ol', output: 'output', runs: 10 }]
+        ]);
+        assert.deepEqual(two.map(([, definition]) => definition), [
+            { type: 'evoal', file: 'runs/search.ol', output: 'output' },
+            { type: 'evoal', file: 'runs/search.ol', output: 'output', runs: 10 }
+        ]);
+    },
+
+    async 'a file that no workspace folder contains is not run, and no task is offered for it'() {
+        const home = vscode.workspace.getConfiguration('evoal').get<string>('home', '');
+        const outside = vscode.Uri.file(join(dirname(home), 'outside/search.ol'));
+        writeFileSync(join(home, 'run.txt'), 'no run');
+        await vscode.window.showTextDocument(outside);
+
+        const tasks = await vscode.tasks.fetchTasks({ type: 'evoal' });
+        // no task starts, so there is no end of one to wait for
+        await vscode.commands.executeCommand('evoal.runAlg', outside);
+        await setTimeout(SETTLE_TIME);
+
+        assert.deepEqual(tasks.filter(task => task.source === 'EvoAl'), []);
+        assert.equal(readFileSync(join(home, 'run.txt'), 'utf-8'), 'no run');
+    },
+
+    async 'a task of tasks.json runs its file with its variables resolved and its options'() {
+        const home = vscode.workspace.getConfiguration('evoal').get<string>('home', '');
+        const task = await taskNamed('search with a seed');
+
+        await runTask(() => vscode.tasks.executeTask(task));
+
+        const [folder, , file, ...options] = readFileSync(join(home, 'run.txt'), 'utf-8').trim().split('\n');
+        const one = fileOf('one', '').fsPath;
+        assert.equal(folder, one);
+        assert.equal(file, join(one, 'search.ol'));
+        assert.deepEqual(options, ['--output=output', '--seed=8964123456789012345', '--threads=2',
+                                   `--search-path=${one}`]);
+        assert.ok(existsSync(join(one, 'output')));
+    },
+
+    async 'a terminated task stops its run'() {
+        const task = await taskNamed('long search');
+        const started = Date.now();
+
+        await runTask(async () => {
+            const execution = await vscode.tasks.executeTask(task);
+            await setTimeout(SETTLE_TIME);
+            execution.terminate();
+        });
+
+        assert.ok(Date.now() - started < 30_000, 'The run did not stop.');
     },
 
     async 'a new workspace folder is checked'() {
@@ -159,7 +226,7 @@ const tests: Record<string, () => Promise<void>> = {
         writeFileSync(join(home, 'run.txt'), 'no run');
 
         await config.update('home', join(home, '../not evoal'), vscode.ConfigurationTarget.Workspace);
-        await vscode.commands.executeCommand('evoal.runAlg', fileOf('one', 'search.ol'));
+        await runTask(() => vscode.commands.executeCommand('evoal.runAlg', fileOf('one', 'search.ol')));
         await config.update('home', home, vscode.ConfigurationTarget.Workspace);
         await setTimeout(SETTLE_TIME);
 
@@ -215,19 +282,36 @@ const tests: Record<string, () => Promise<void>> = {
         assert.ok(callsOf(docker, 'exec').some(call => call.includes('unzip')));
     },
 
-    async 'with the image, a run runs in a container of its own with its folders'() {
+    async 'with the image, a run starts the launcher in a container of its own with its folders'() {
         const { docker, home } = dockerFiles();
         writeFileSync(join(home, 'run.txt'), 'no run');
         const file = fileOf('one', 'search.ol');
 
-        await vscode.commands.executeCommand('evoal.runAlg', file);
+        await runTask(() => vscode.commands.executeCommand('evoal.runAlg', file));
 
         const [folder] = readFileSync(join(home, 'run.txt'), 'utf-8').split('\n');
         assert.equal(folder, dirname(file.fsPath));
         const [run] = callsOf(docker, 'run', '--rm').slice(-1);
         assert.ok(run.includes('--workdir') && run.includes(dirname(file.fsPath)));
-        assert.ok(run.some(arg => arg.startsWith('type=bind,source=') && arg.includes('extensions/workbench')));
+        assert.ok(run.includes(join(home, 'bin/evoal')) && run.includes(file.fsPath));
+        assert.ok(!run.some(arg => arg.includes('extensions/workbench')));
         assert.ok(run.includes(`EVOAL_HOME=${home}`));
+        assert.ok(callsOf(docker, 'exec').some(call => call.includes('--describe')));
+    },
+
+    async 'with the image, a terminated task also stops its container'() {
+        const { docker } = dockerFiles();
+        const task = await taskNamed('long search');
+
+        await runTask(async () => {
+            const execution = await vscode.tasks.executeTask(task);
+            await setTimeout(SETTLE_TIME);
+            execution.terminate();
+        });
+
+        const [run] = callsOf(docker, 'run', '--rm').slice(-1);
+        const name = run[run.indexOf('--name') + 1];
+        assert.deepEqual(callsOf(docker, 'stop').at(-1), ['stop', '--time', '10', name]);
     },
 
     async 'with the image, a run with evoal.debug publishes the port of the debugger on the loopback'() {
@@ -235,12 +319,13 @@ const tests: Record<string, () => Promise<void>> = {
         const config = vscode.workspace.getConfiguration('evoal');
 
         await config.update('debug', true, vscode.ConfigurationTarget.Workspace);
-        await vscode.commands.executeCommand('evoal.runAlg', fileOf('one', 'search.ol'));
+        await runTask(() => vscode.commands.executeCommand('evoal.runAlg', fileOf('one', 'search.ol')));
         await config.update('debug', undefined, vscode.ConfigurationTarget.Workspace);
 
         const [run] = callsOf(docker, 'run', '--rm').slice(-1);
-        assert.ok(run.includes('127.0.0.1::1044'));
-        assert.ok(run.includes('EVOAL_DEBUG_ADDRESS=*:1044'));
+        const published = run.find(arg => /^127\.0\.0\.1::\d+$/.test(arg));
+        assert.ok(published);
+        assert.ok(run.includes(`--jdwp=*:${published.split('::')[1]}`));
         // the question for the port starts with the run, and the fake Docker logs it once it runs
         await eventually(() => callsOf(docker, 'port').length > 0);
     },
@@ -352,6 +437,33 @@ function callsOf(docker: string, ...words: string[]): string[][] {
     const calls = lines.map(line => JSON.parse(line) as string[]);
 
     return calls.filter(call => words.every((word, i) => call[i] === word));
+}
+
+/**
+ * Starts something that starts a task of EvoAl and waits until that task ends, at most {@link TIMEOUT}.
+ */
+async function runTask(start: () => Thenable<unknown> | Promise<unknown>): Promise<void> {
+    let ended = false;
+    const listener = vscode.tasks.onDidEndTask(event => {
+        ended ||= event.execution.task.definition.type === 'evoal';
+    });
+    try {
+        await start();
+        await eventually(() => ended);
+    } finally {
+        listener.dispose();
+    }
+}
+
+/**
+ * @returns The task of `tasks.json` with this label.
+ */
+async function taskNamed(label: string): Promise<vscode.Task> {
+    const tasks = await vscode.tasks.fetchTasks({ type: 'evoal' });
+    const task = tasks.find(candidate => candidate.name === label);
+    assert.ok(task, `There is no task ${label}.`);
+
+    return task;
 }
 
 /**

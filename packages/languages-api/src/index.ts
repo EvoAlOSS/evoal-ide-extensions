@@ -30,7 +30,7 @@ export interface ApiVersion {
 }
 
 /** The version of the API in this package. */
-export const LANGUAGES_API_VERSION: ApiVersion = { major: 1, minor: 2 };
+export const LANGUAGES_API_VERSION: ApiVersion = { major: 2, minor: 0 };
 
 /**
  * The installation of EvoAl that runs a file. A user of the API answers a `kind` that it does not know
@@ -48,7 +48,7 @@ export interface LocalRunInstallation {
 }
 
 /**
- * The Docker image as the installation, whose runs work in containers. Since 1.2.
+ * The Docker image as the installation, whose runs work in containers.
  */
 export interface DockerRunInstallation {
     readonly kind: 'docker';
@@ -59,13 +59,17 @@ export interface DockerRunInstallation {
 }
 
 /**
- * A program that runs in the installation, e.g. the run script of EvoAl Workbench. Since 1.2.
+ * A run of the launcher `bin/evoal` of the installation, e.g. `evoal run <file> [options]`. The installation
+ *   adds the path of its launcher and the address of the debugger. Since 2.0.
  */
-export interface RunRequest {
-    /** The program, e.g. `bash`. */
-    readonly program: string;
+export interface LauncherRequest {
+    /** The command of the launcher. */
+    readonly command: 'run';
+    /** The arguments and the options of the command, which come before `--`. */
     readonly arguments: readonly string[];
-    /** The folder in which the program starts. */
+    /** The `-B` arguments, which go after `--` to the application unchanged. */
+    readonly applicationArguments: readonly string[];
+    /** The folder in which the run starts. */
     readonly folder: string;
     /**
      * The variables that the run adds to the environment of the installation, `undefined` for one that it
@@ -73,13 +77,25 @@ export interface RunRequest {
      */
     readonly environment: Readonly<Record<string, string | undefined>>;
     /** The folders that the run reads or writes besides its start folder, e.g. those of the search path. */
-    readonly folders: readonly string[];
+    readonly folders: readonly RunFolder[];
     /** The port on which the Java debugger of the run listens, if the run waits for one. */
     readonly debugPort?: number;
 }
 
 /**
- * How a run starts, which the caller spawns without a shell. Since 1.2.
+ * A folder that a run reads or writes. Since 2.0.
+ */
+export interface RunFolder {
+    readonly path: string;
+    /**
+     * What names the folder, for a message that says what to change, e.g. `the property targetPoints of the
+     *   task`. Without it, the folder comes from the workspace or the search path.
+     */
+    readonly source?: string;
+}
+
+/**
+ * How a run starts, which the caller spawns without a shell.
  */
 export interface RunLaunch {
     readonly command: string;
@@ -94,6 +110,56 @@ export interface RunLaunch {
      *   request, e.g. the port that a container publishes.
      */
     debuggerAddress?(signal: AbortSignal): Promise<string | undefined>;
+
+    /**
+     * Stops the run where the signal to the process does not reach it, e.g. a container. The caller also
+     *   ends its process. It never fails. Since 2.0.
+     */
+    stop?(): Promise<void>;
+}
+
+/**
+ * What `evoal run --describe` of an installation says: the version of its contract with the tools that
+ *   start EvoAl, and its commands and options. Since 2.0.
+ */
+export interface LauncherDescription {
+    /** The version of the contract, `major.minor`. */
+    readonly contract: string;
+    readonly commands: readonly LauncherCommandDescription[];
+    readonly options: readonly LauncherOptionDescription[];
+}
+
+/** A command of the launcher, e.g. `run`. */
+export interface LauncherCommandDescription {
+    readonly name: string;
+    readonly usage: string;
+    /** The names of the arguments, e.g. `<file>`. */
+    readonly arguments: readonly string[];
+    readonly applications: readonly LauncherApplicationDescription[];
+}
+
+/** An application of EvoAl that a command starts, e.g. the search for an `.ol` file. */
+export interface LauncherApplicationDescription {
+    readonly name: string;
+    /** The extension of the files that select it, e.g. `.ol`, or `null`. */
+    readonly extension: string | null;
+    /** The option that selects it among those of the same extension, e.g. `--runs`, or `null`. */
+    readonly selectingOption: string | null;
+    /** The options that it needs, e.g. `--output`. */
+    readonly requiredOptions: readonly string[];
+}
+
+/** An option of the launcher, e.g. `--seed`. */
+export interface LauncherOptionDescription {
+    /** The name with its dashes, e.g. `--seed`. */
+    readonly name: string;
+    /** The value in the help, e.g. `<n>`. */
+    readonly value: string;
+    readonly valueRequired: boolean;
+    readonly repeatable: boolean;
+    /** The names of the applications that take the option. */
+    readonly applications: readonly string[];
+    readonly help: string;
 }
 
 /**
@@ -126,21 +192,22 @@ export interface EvoalLanguagesApi {
     runSettingsOf(file: Uri): RunSettings | RunSettingsProblem;
 
     /**
-     * Checks an installation before a run, so that the run and the check use the same one. Since 1.1.
+     * Gives the call of the launcher of an installation, after it checked the installation for runs.
+     *   Changed in 2.0.
      *
      * @param installation The installation of the run settings of the file that runs.
-     * @returns What keeps a run with the installation from starting, as a message for the user, or
-     *   `undefined` if a run can start.
-     */
-    installationProblemOf(installation: RunInstallation): Promise<string | undefined>;
-
-    /**
-     * Gives the call of a program in an installation, after the check of {@link installationProblemOf}, so
-     *   that the check and the call use the same installation. Since 1.2.
-     *
-     * @param installation The installation of the run settings of the file that runs.
-     * @param run The program, its arguments, its start folder and the folders that it uses.
+     * @param run The command of the launcher, its arguments, its start folder and the folders that it uses.
      * @returns How the run starts, or what keeps it from starting, as a message for the user.
      */
-    runLaunchOf(installation: RunInstallation, run: RunRequest): Promise<RunLaunch | RunSettingsProblem>;
+    runLaunchOf(installation: RunInstallation, run: LauncherRequest): Promise<RunLaunch | RunSettingsProblem>;
+
+    /**
+     * Says what the launcher of an installation knows, after it checked the installation for runs. The answer
+     *   is kept until the installation changes: a folder with the times of the last change of its launcher
+     *   `bin/evoal` and of its folder `modules`, an image with its id. A failure is not kept. Since 2.0.
+     *
+     * @param installation The installation of the run settings of the file that runs.
+     * @returns What `evoal run --describe` of the installation says, or why it cannot be asked.
+     */
+    launcherOf(installation: RunInstallation): Promise<LauncherDescription | RunSettingsProblem>;
 }

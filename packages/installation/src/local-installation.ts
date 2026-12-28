@@ -3,13 +3,14 @@ import { constants } from 'node:fs';
 import { access, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 
+import { firstLineOf, runCommand, textOf, type CommandRunner } from './command-runner.js';
 import type {
     EvoalInstallation,
     InstallationProblem,
     JarReader,
+    LauncherRequest,
     NoServer,
     RunLaunch,
-    RunRequest,
     ServerLaunch
 } from './installation.js';
 
@@ -23,8 +24,14 @@ const WHERE_TO_GET_IT = 'EvoAl 2027.4.0 and later have it, and a local build of 
 /** The module of the language server in an installation. */
 const SERVER_MODULE = 'language-server/main.cjs';
 
+/** The launcher of an installation, relative to its folder. */
+const LAUNCHER = 'bin/evoal';
+
 /** How long the check of Node.js may take, in milliseconds. */
 const NODE_CHECK_TIMEOUT = 10_000;
+
+/** How long the launcher may take to describe its options, in milliseconds. */
+const DESCRIBE_TIMEOUT = 60_000;
 
 /**
  * Checks whether a Node.js runs on this system.
@@ -50,10 +57,12 @@ export class LocalInstallation implements EvoalInstallation {
      * @param home The folder of the installation, with `~` resolved.
      * @param nodeRuns The check whether the Node.js of the installation runs on this system.
      * @param readJar Reads the jars of the installation, which only the extension that shows them needs.
+     * @param runner Runs the launcher when it describes its options.
      */
     constructor(readonly home: string,
                 private readonly nodeRuns: NodeCheck = runsNodeVersion,
-                private readonly readJar?: JarReader) {
+                private readonly readJar?: JarReader,
+                private readonly runner: CommandRunner = runCommand) {
     }
 
     get description(): string {
@@ -66,13 +75,24 @@ export class LocalInstallation implements EvoalInstallation {
             return folderProblem;
         }
 
-        const paths = join(this.home, 'bin', 'paths.env');
-        if(!await isReadableFile(paths)) {
-            return `The folder ${this.home} of evoal.home has no readable bin/paths.env, so it is no EvoAl`
-                   + ` installation. ${WHAT_TO_DO}`;
+        if(await isExecutableFile(this.launcher)) {
+            return undefined;
         }
 
-        return undefined;
+        if(await isFile(this.launcher)) {
+            return `The launcher ${this.launcher} of the installation in evoal.home is not executable. Make it`
+                   + ` executable, e.g. with chmod +x '${this.launcher}', then run again.`;
+        }
+
+        // bin/paths.env is in every release, also in those before the launcher
+        const paths = join(this.home, 'bin', 'paths.env');
+        if(await isReadableFile(paths)) {
+            return `The installation ${this.home} of evoal.home has no launcher ${LAUNCHER}, which runs need. EvoAl`
+                   + ' 2027.4.0 and later have it. Set evoal.home to the folder of a newer installation.';
+        }
+
+        return `The folder ${this.home} of evoal.home has no launcher ${LAUNCHER}, so it is no EvoAl installation.`
+               + ` ${WHAT_TO_DO}`;
     }
 
     async languageServer(): Promise<ServerLaunch | NoServer> {
@@ -106,25 +126,69 @@ export class LocalInstallation implements EvoalInstallation {
     }
 
     /**
-     * @returns The program in its start folder, with the environment of this process, `EVOAL_HOME` and
-     *   the variables of the run. A local run needs no other folders, and its debugger listens on the
-     *   port of the request.
+     * @returns The launcher in the start folder of the run, with the environment of this process,
+     *   `EVOAL_HOME` and the variables of the run. A local run needs no other folders, and its debugger
+     *   listens on the port of the request, which only this machine can reach.
      */
-    async runLaunch(run: RunRequest): Promise<RunLaunch | InstallationProblem> {
+    async runLaunch(run: LauncherRequest): Promise<RunLaunch | InstallationProblem> {
         const problem = await this.problemForRuns();
         if(problem !== undefined) {
             return { problem };
         }
 
-        const environment = { ...process.env, EVOAL_HOME: this.home, ...run.environment };
+        const jdwp = run.debugPort === undefined ? [] : [`--jdwp=${run.debugPort}`];
+        const applicationArguments = run.applicationArguments.length === 0 ? [] : ['--', ...run.applicationArguments];
 
         return {
-            command: run.program,
-            args: [...run.arguments],
-            environment,
+            command: this.launcher,
+            args: [run.command, ...run.arguments, ...jdwp, ...applicationArguments],
+            environment: { ...this.environment, ...run.environment },
             folder: run.folder,
             description: this.home
         };
+    }
+
+    async launcherDescription(): Promise<string | InstallationProblem> {
+        const problem = await this.problemForRuns();
+        if(problem !== undefined) {
+            return { problem };
+        }
+
+        const args = ['run', '--describe'];
+        const result = await this.runner(this.launcher, args, undefined, this.environment, DESCRIBE_TIMEOUT);
+        if(result.timedOut === true) {
+            return {
+                problem: `The launcher ${this.launcher} did not describe its options within ${DESCRIBE_TIMEOUT / 1000}`
+                         + ' seconds. Check that it runs in a terminal, e.g. with bin/evoal run --describe.',
+                canRetry: true
+            };
+        }
+
+        if(result.code !== 0) {
+            const reason = firstLineOf(result);
+            return { problem: `The launcher ${this.launcher} cannot describe its options: ${reason}`, canRetry: true };
+        }
+
+        return textOf(result);
+    }
+
+    /**
+     * The folder with the times of the last change of the launcher and of the folder `modules`, so that a
+     *   rebuilt installation is described again.
+     */
+    async launcherIdentity(): Promise<string> {
+        const times = await Promise.all([this.launcher, join(this.home, 'modules')].map(changeTimeOf));
+        return [this.home, ...times].join(' ');
+    }
+
+    /** The launcher `bin/evoal` of the installation. */
+    private get launcher(): string {
+        return join(this.home, LAUNCHER);
+    }
+
+    /** The environment of this process with the installation as `EVOAL_HOME`, which the launcher prefers. */
+    private get environment(): Readonly<Record<string, string | undefined>> {
+        return { ...process.env, EVOAL_HOME: this.home };
     }
 
     async readJarEntry(jar: string, entry: string): Promise<Uint8Array> {
@@ -174,10 +238,30 @@ function codeOf(error: unknown): unknown {
 }
 
 /**
+ * @returns The time of the last change of the file or folder in milliseconds, or `-` if it cannot be read.
+ */
+async function changeTimeOf(path: string): Promise<string> {
+    try {
+        const file = await stat(path);
+        return String(file.mtimeMs);
+    } catch {
+        // expected: e.g. an installation without the folder modules
+        return '-';
+    }
+}
+
+/**
  * @returns Whether the path is a file, or a link to one, that this process may read.
  */
 async function isReadableFile(path: string): Promise<boolean> {
     return isFileWith(path, constants.R_OK);
+}
+
+/**
+ * @returns Whether the path is a file, or a link to one, that this process may run.
+ */
+async function isExecutableFile(path: string): Promise<boolean> {
+    return isFileWith(path, constants.X_OK);
 }
 
 /**

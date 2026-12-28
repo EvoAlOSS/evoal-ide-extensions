@@ -25,6 +25,23 @@ describe('given a command that exists', () => {
 
         expect([...lines].sort()).toEqual(['one', 'three', 'two']);
     });
+
+    test('a command that takes longer than its time is killed and says so', async () => {
+        const started = Date.now();
+
+        const result = await runCommand(NODE, ['-e', 'setTimeout(() => {}, 10000)'], undefined, undefined, 200);
+
+        expect(result.timedOut).toBe(true);
+        expect(result.code).toBeUndefined();
+        expect(Date.now() - started).toBeLessThan(5000);
+    });
+
+    test('a command that ends within its time has not timed out', async () => {
+        const result = await runCommand(NODE, ['-e', ''], undefined, undefined, 10000);
+
+        expect(result.timedOut).toBeUndefined();
+        expect(result.code).toBe(0);
+    });
 });
 
 describe('given a command that does not exist', () => {

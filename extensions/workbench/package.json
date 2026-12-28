@@ -31,10 +31,12 @@
     "scripts": {
         "build": "tsc -p tsconfig.json && node esbuild.mjs",
         "watch": "concurrently -n tsc,esbuild -c blue,yellow \"tsc -p tsconfig.json --watch\" \"node esbuild.mjs --watch\"",
-        "lint": "tsc -p tsconfig.json && eslint src test",
+        "lint": "tsc -p tsconfig.json && eslint src test launcher",
         "test": "vitest run --dir test",
         "package": "vsce package --no-dependencies",
-        "vscode:prepublish": "node esbuild.mjs && npm run lint"
+        "vscode:prepublish": "node esbuild.mjs && npm run lint",
+        "describe": "node launcher/describe.ts",
+        "generate": "node launcher/generate.ts"
     },
     "dependencies": {
         "simple-statistics": "^7.8.9"
@@ -64,17 +66,14 @@
             {
                 "command": "evoal.runAlg",
                 "category": "EvoAl",
-                "title": "Run"
+                "title": "Run",
+                "icon": "$(play)"
             },
             {
                 "command": "evoal.runEval",
                 "category": "EvoAl",
-                "title": "Run Evaluations"
-            },
-            {
-                "command": "evoal.setSurrogateFolder",
-                "category": "EvoAl",
-                "title": "Set Surrogate Folder"
+                "title": "Run Evaluations",
+                "icon": "$(run-all)"
             }
         ],
         "menus": {
@@ -88,21 +87,16 @@
                     "when": "resourceScheme == file && (resourceExtname == .ol)"
                 }
             ],
-            "explorer/context": [
+            "editor/title/run": [
                 {
                     "command": "evoal.runAlg",
                     "when": "resourceScheme == file && (resourceExtname == .ol || resourceExtname == .mll || resourceExtname == .generator)",
-                    "group": "navigation"
+                    "group": "navigation@1"
                 },
                 {
                     "command": "evoal.runEval",
                     "when": "resourceScheme == file && (resourceExtname == .ol)",
-                    "group": "navigation"
-                },
-                {
-                    "command": "evoal.setSurrogateFolder",
-                    "when": "resourceScheme == file && (resourceExtname == .mll)",
-                    "group": "navigation"
+                    "group": "navigation@2"
                 }
             ]
         },
@@ -113,26 +107,111 @@
                 "evoal.logging": {
                     "type": "string",
                     "enum": [
-                        "ERROR",
-                        "WARN",
+                        "TRACE",
+                        "DEBUG",
                         "INFO",
-                        "DEBUG"
+                        "WARN",
+                        "ERROR",
+                        "OFF"
                     ],
                     "default": "ERROR",
-                    "description": "The logging level of a run."
+                    "description": "The logging level of a run of the commands Run and Run Evaluations. A task in tasks.json sets logging itself."
                 },
                 "evoal.debug": {
                     "type": "boolean",
                     "default": false,
-                    "description": "A run waits for a Java debugger on port 1044."
+                    "description": "A run of the commands Run and Run Evaluations waits for a Java debugger on a free port, which the terminal of the run shows. A task in tasks.json sets debug itself."
                 },
                 "evoal.evaluations": {
                     "type": "integer",
                     "default": 10,
-                    "description": "How often the command Run Evaluations repeats a search."
+                    "minimum": 1,
+                    "description": "How often the command Run Evaluations repeats a search. A task in tasks.json sets runs itself."
                 }
             }
-        }
+        },
+        "taskDefinitions": [
+            {
+                "type": "evoal",
+                "required": [
+                    "file"
+                ],
+                "properties": {
+                    "file": {
+                        "type": "string",
+                        "description": "The OL, MLL or generator file that runs, relative to the workspace folder of the task."
+                    },
+                    "output": {
+                        "type": "string",
+                        "description": "The folder for the output. The statistics of a run go to <folder>/<name of the OL file without .ol>. Needed for .ol files. The option --output of the launcher."
+                    },
+                    "runs": {
+                        "type": [
+                            "integer",
+                            "string"
+                        ],
+                        "minimum": 1,
+                        "pattern": "^[1-9][0-9]*$",
+                        "description": "Runs the search of the OL file n times as an evaluation, for every target point if --target-points is given. n is a positive integer. The option --runs of the launcher."
+                    },
+                    "targetPoints": {
+                        "type": "string",
+                        "description": "A data file (e.g. JSON or CSV) with one target per row: values of the search and optimisation features. The evaluation runs the search for every target. The option --target-points of the launcher."
+                    },
+                    "trainingData": {
+                        "type": "string",
+                        "description": "The training data of a 'training-population' without 'training-file' in a search with a surrogate. The option --training-data of the launcher."
+                    },
+                    "seed": {
+                        "type": [
+                            "integer",
+                            "string"
+                        ],
+                        "pattern": "^-?[0-9]+$",
+                        "description": "The seed of all random numbers (a long value). Without a seed, EvoAl chooses one and prints it. The option --seed of the launcher."
+                    },
+                    "threads": {
+                        "type": [
+                            "integer",
+                            "string"
+                        ],
+                        "minimum": 1,
+                        "pattern": "^[1-9][0-9]*$",
+                        "description": "The number of threads that evaluate candidates or run other parallel work (default: the number of processors). The results do not depend on it. The option --threads of the launcher."
+                    },
+                    "logging": {
+                        "type": "string",
+                        "enum": [
+                            "TRACE",
+                            "DEBUG",
+                            "INFO",
+                            "WARN",
+                            "ERROR",
+                            "OFF"
+                        ],
+                        "description": "The logging level: TRACE, DEBUG, INFO, WARN, ERROR (the default) or OFF. The option --logging of the launcher."
+                    },
+                    "jvm": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "description": "The options of the Java virtual machine, one per entry, e.g. [\"-Xmx4g\"]. An entry may contain spaces. The option --jvm of the launcher."
+                    },
+                    "debug": {
+                        "type": "boolean",
+                        "description": "Waits for a Java debugger before EvoAl starts, on a free port that the terminal of the run shows. The option --jdwp of the launcher."
+                    },
+                    "arguments": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "description": "The -B arguments, which go after -- to the application unchanged, e.g. -Bcore:override=... They must not set a key that an option sets already."
+                    }
+                }
+            }
+        ]
     },
     "activationEvents": [
         "onLanguage:evoal-optimisation-language",

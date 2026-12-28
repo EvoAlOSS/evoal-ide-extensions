@@ -3,7 +3,6 @@
 !assets/**
 !out/**/*.cjs
 !out/licenses/**
-!bland_script.sh
 !LICENSE.md
 !README.md
 !CHANGELOG.md

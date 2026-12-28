@@ -5,12 +5,14 @@ import { EXTENSION_IDS, LANGUAGES_API_VERSION } from '@evoal/languages-api';
 import { languagesApiOf } from '../languages-api.js';
 import { missingCommandsOf } from '../runs/commands.js';
 import { register as registerRuns } from '../runs/register.js';
+import { TASK_TYPE } from '../runs/task-type.js';
+import { UnavailableTaskProvider } from '../runs/unavailable-tasks.js';
 
 /**
  * Starts the extension. VS Code calls it when a file that the Workbench runs opens and when one of its
  *   commands runs. It gets the API of EvoAl Languages, which it depends on, and registers its feature
- *   modules. If the API does not fit, it says why, and the commands repeat it unless an older EvoAl
- *   Languages still has them.
+ *   modules. If the API does not fit, it says why, and the commands and the tasks repeat it, the commands
+ *   unless an older EvoAl Languages still has them.
  */
 export async function activate(context: vscode.ExtensionContext): Promise<void> {
     const languages = vscode.extensions.getExtension(EXTENSION_IDS.languages);
@@ -22,6 +24,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     const api = languagesApiOf(value, LANGUAGES_API_VERSION, versions);
     if('problem' in api) {
         void vscode.window.showErrorMessage(api.problem);
+        const tasks = vscode.tasks.registerTaskProvider(TASK_TYPE, new UnavailableTaskProvider(api.problem));
+        context.subscriptions.push(tasks);
         await registerUnavailableCommands(context, api.problem);
         return;
     }

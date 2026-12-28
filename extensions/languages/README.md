@@ -26,7 +26,7 @@ The [documentation](https://evoal.de/docs/user/dsl/overview/) describes the lang
    - **The image of Docker**, the quickest way to try EvoAl: with Docker on Linux or macOS or in WSL, set `evoal.installation` to `docker` and `evoal.docker.tag` to `nightly`. Until EvoAl 2027.4.0 is released, `latest` is too old.
    - **An installation in a folder**: install [EvoAl](https://evoal.de/docs/user/installation/#evoal-installation), version 2027.4.0 or later or a development build, and Java 25, and set `evoal.home` to its folder.
 2. Open a folder with EvoAl files. If the imported files are next to the importing ones in a subfolder, as in EvoAl's examples, turn on `evoal.search-path.main-file-directory`.
-3. To run a `.ol`, `.mll` or `.generator` file, install EvoAl Workbench and click "Run" in the status bar.
+3. To run a `.ol`, `.mll` or `.generator` file, install EvoAl Workbench and click the run button in the editor title.
 
 ## The Language Server
 
@@ -57,7 +57,7 @@ Until version 0.9.56, this extension had the run commands itself. They are in Ev
 - The image needs Docker on this computer. A Docker on another computer (`DOCKER_HOST`) cannot mount the folders. Docker Desktop, Colima and Rancher Desktop mount only the folders in their file sharing, and a message says so.
 - Podman and Docker without root map the user, so the files of a run may not belong to you (Podman needs `--userns=keep-id`). SELinux, e.g. on Fedora, may refuse the mounts. Both are not tested.
 - A symbolic link that points outside the mounted folders does not work in the container.
-- With the image, the language server sees only the workspace folders and the folders of `evoal.search-path.folders` of the workspace folders. The imports of a file outside them, e.g. of a file opened without a workspace folder, are not found in the editor, although a run of the file works, since a run mounts its own folder.
+- With the image, the language server sees only the workspace folders and the folders of `evoal.search-path.folders` of the workspace folders. The imports of a file outside them, e.g. of a file opened without a workspace folder, are not found in the editor. EvoAl Workbench does not run such a file either.
 - Two systems with the same host name and the same user, e.g. two WSL distributions, may take the containers of each other for those of a crashed window and remove them when a window starts.
 - Java takes its memory and processors from what Docker gives the container. Docker Desktop and Colima run the containers in a virtual machine, whose memory limits the runs, and a run with too little memory ends. Give the virtual machine more memory for large runs.
 - An image for another processor runs emulated and slowly. The output channel says "emulated". The public image is built for amd64 and arm64. Results on amd64, on arm64 and under emulation may differ in the last digits.

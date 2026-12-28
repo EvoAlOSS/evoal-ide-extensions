@@ -22,14 +22,15 @@ import {
     LANGUAGE_IDS,
     LANGUAGES_API_VERSION,
     type EvoalLanguagesApi,
+    type LauncherRequest,
     type RunInstallation,
     type RunLaunch,
-    type RunRequest,
     type RunSettings,
     type RunSettingsProblem
 } from '@evoal/languages-api';
 
 import { INSTALLATION_SETTINGS, valuesForImage } from '../installation-settings.js';
+import { LauncherDescriptions } from '../launcher-descriptions.js';
 import {
     bundledServerMessageOf,
     failedStartOf,
@@ -90,6 +91,7 @@ let clientStarted: Promise<void> = Promise.resolve();
 export function activate(context: vscode.ExtensionContext): EvoalLanguagesApi {
     const outputChannel = vscode.window.createOutputChannel(LANGUAGE_CHANNEL, { log: true });
     const windowInstallations = new Installations(outputChannel);
+    const launcherDescriptions = new LauncherDescriptions();
     installations = windowInstallations;
     context.subscriptions.push(outputChannel);
     // first, since a restored tab of a file in a jar needs it at once
@@ -103,8 +105,9 @@ export function activate(context: vscode.ExtensionContext): EvoalLanguagesApi {
     return {
         version: LANGUAGES_API_VERSION,
         runSettingsOf: runSettingsOfFile,
-        installationProblemOf: installation => installationProblemOf(windowInstallations, installation),
-        runLaunchOf: (installation, run) => runLaunchOf(windowInstallations, installation, run)
+        runLaunchOf: (installation, run) => runLaunchOf(windowInstallations, installation, run),
+        launcherOf: installation => windowInstallations.withRunInstallation(installation,
+                                                                            value => launcherDescriptions.of(value))
     };
 }
 
@@ -165,7 +168,9 @@ function registerJarContentProvider(context: vscode.ExtensionContext, windowInst
 function startLanguageClient(context: vscode.ExtensionContext,
                              outputChannel: vscode.LogOutputChannel,
                              windowInstallations: Installations): void {
-    const documentSelector = ['file', JAR_SCHEME].flatMap(scheme => LANGUAGE_IDS.map(language => ({ scheme, language })));
+    const documentSelector = ['file', JAR_SCHEME].flatMap(scheme => LANGUAGE_IDS.map(language => ({
+        scheme, language
+    })));
     let current: ServerChoice | undefined;
 
     // always a new client, since one whose start failed cannot start again
@@ -479,21 +484,12 @@ function runSettingsOfFile(file: vscode.Uri): RunSettings | RunSettingsProblem {
 
 /**
  * @param installation The installation of the run settings of a file.
- * @returns What keeps a run with the installation from starting, or `undefined` if a run can start.
- */
-function installationProblemOf(windowInstallations: Installations,
-                               installation: RunInstallation): Promise<string | undefined> {
-    return windowInstallations.withRunInstallation(installation, value => value.problemForRuns());
-}
-
-/**
- * @param installation The installation of the run settings of a file.
- * @param run The program, its arguments, its start folder and the folders that it uses.
+ * @param run The command of the launcher, its arguments, its start folder and the folders that it uses.
  * @returns How the run starts in the installation, or what keeps it from starting.
  */
 async function runLaunchOf(windowInstallations: Installations,
                            installation: RunInstallation,
-                           run: RunRequest): Promise<RunLaunch | RunSettingsProblem> {
+                           run: LauncherRequest): Promise<RunLaunch | RunSettingsProblem> {
     const launch = await windowInstallations.withRunInstallation(installation, value => value.runLaunch(run));
     return 'problem' in launch ? { problem: launch.problem } : launch;
 }

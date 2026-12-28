@@ -4,7 +4,15 @@ import { join, resolve } from 'node:path';
 import { describe, expect, test } from 'vitest';
 
 import { COMMANDS, missingCommandsOf } from '../src/runs/commands.ts';
-import { RUN_COMMANDS, runs, type RunCommandId } from '../src/runs/script-builder.ts';
+import {
+    outsideWorkspaceMessageOf,
+    RUN_COMMANDS,
+    runs,
+    settingsOfTask,
+    taskFileOf,
+    wrongFileMessageOf,
+    type RunCommandId
+} from '../src/runs/run-commands.ts';
 
 /** The contributions of the extension in `package.json` that the run commands need. */
 interface Contributions {
@@ -12,8 +20,8 @@ interface Contributions {
     readonly menus: Readonly<Record<string, readonly { readonly command: string; readonly when?: string }[]>>;
 }
 
-/** The menus that offer a run command only for the files that it runs. */
-const MENUS = ['commandPalette', 'explorer/context'];
+/** The menus that offer a run command only for the files that it runs: the palette and the run button. */
+const MENUS = ['commandPalette', 'editor/title/run'];
 
 /**
  * @returns The contributions of `package.json`.
@@ -67,6 +75,77 @@ describe('given the run commands and package.json', () => {
             // then
             expect(item?.when).toBe(`resourceScheme == file && (${alternatives.join(' || ')})`);
         });
+});
+
+describe('given the menus of package.json', () => {
+    test('the explorer offers no run command, since the run button of the editor runs its file', () => {
+        // given
+        const contributions = contributionsOf();
+
+        // when
+        const explorer = contributions.menus['explorer/context'];
+
+        // then
+        expect(explorer).toBeUndefined();
+    });
+});
+
+describe('given a file that a command does not run', () => {
+    test.each([
+        ['evoal.runAlg', undefined, 'Run needs an .ol, .mll or .generator file on the disk. Open one.'],
+        ['evoal.runEval', 'model.mll', 'Run Evaluations needs an .ol file, not model.mll. Open one.']
+    ] as const)('%s for %s says which files it runs', (command, fileName, message) => {
+        // when
+        const found = wrongFileMessageOf(command, fileName);
+
+        // then
+        expect(found).toBe(message);
+    });
+});
+
+describe('given a file that no workspace folder contains', () => {
+    test('a command says to open the folder of the file', () => {
+        // when
+        const message = outsideWorkspaceMessageOf('evoal.runAlg', 'search.ol');
+
+        // then
+        expect(message).toBe('Run runs only files of a workspace folder, and no workspace folder contains'
+                             + ' search.ol. Open the folder of the file, e.g. with File > Open Folder, then run it'
+                             + ' again.');
+    });
+});
+
+describe('given a file of a workspace folder', () => {
+    test('the task names it relative to the workspace folder, with / between its parts', () => {
+        // given
+        const workspaceFolder = join('/ws', 'project');
+        const file = join(workspaceFolder, 'problems', 'search.ol');
+
+        // when
+        const taskFile = taskFileOf(workspaceFolder, file);
+
+        // then
+        expect(taskFile).toBe('problems/search.ol');
+    });
+});
+
+describe('given the settings of a command', () => {
+    test('the task of Run Evaluations names the settings of its properties', () => {
+        // when
+        const settings = settingsOfTask('evoal.runEval', { logging: 'ERROR', debug: true });
+
+        // then
+        expect([...settings]).toEqual([['runs', 'evoal.evaluations'], ['logging', 'evoal.logging'],
+                                       ['debug', 'evoal.debug']]);
+    });
+
+    test('an offered task of Run takes no property from a setting', () => {
+        // when
+        const settings = settingsOfTask('evoal.runAlg');
+
+        // then
+        expect(settings.size).toBe(0);
+    });
 });
 
 describe('given the commands that VS Code knows', () => {

@@ -1,0 +1,23 @@
+{
+    "$comment": "What evoal run --describe of the launcher does not say, for the task type evoal: the name of the task property, the kind of the value, the allowed values and, where the help of the launcher does not fit a task, the description of each option of evoal run that a task sets, and the options that a task does not set. launcher/generate.ts reads it with describe.json. An option without an entry here that takes a value becomes a property of the same name in camel case that takes text.",
+    "command": "run",
+    "leftOut": {
+        "--folder": "The run starts in the folder that EvoAl Languages gives.",
+        "--search-path": "The search path comes from the settings of EvoAl Languages, as in the editor.",
+        "--jdwp": "The task property debug, whose address the installation chooses."
+    },
+    "options": {
+        "--output": { "property": "output", "kind": "path" },
+        "--runs": { "property": "runs", "kind": "positive-integer" },
+        "--target-points": { "property": "targetPoints", "kind": "path" },
+        "--training-data": { "property": "trainingData", "kind": "path" },
+        "--seed": { "property": "seed", "kind": "long" },
+        "--threads": { "property": "threads", "kind": "positive-integer" },
+        "--logging": { "property": "logging", "kind": "text", "values": ["TRACE", "DEBUG", "INFO", "WARN", "ERROR", "OFF"] },
+        "--jvm": {
+            "property": "jvm",
+            "kind": "text",
+            "description": "The options of the Java virtual machine, one per entry, e.g. [\"-Xmx4g\"]. An entry may contain spaces."
+        }
+    }
+}

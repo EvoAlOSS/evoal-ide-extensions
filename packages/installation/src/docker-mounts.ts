@@ -1,5 +1,7 @@
 import { posix } from 'node:path';
 
+import type { RunFolder } from './installation.js';
+
 /**
  * The system folders of the image, which a mounted folder must not hide, nor be below, since it would
  *   hide what the system has there.
@@ -35,14 +37,22 @@ export interface Mounts {
  *   would hide a folder of the image or a part of it cannot be mounted: its installation, its Java or
  *   a system folder.
  *
- * @param folders The folders on the host, absolute.
+ * @param folders The folders on the host, absolute, each with what names it if it is a folder of a run.
  * @param imageFolders The folders of the image that must stay visible, e.g. its `EVOAL_HOME`.
  * @param isFolder Whether a path is a folder on the host.
  */
-export async function mountsOf(folders: readonly string[],
+export async function mountsOf(folders: readonly (string | RunFolder)[],
                                imageFolders: readonly ImageFolder[],
                                isFolder: (path: string) => Promise<boolean>): Promise<Mounts> {
-    const normalised = [...new Set(folders.map(folder => posix.resolve(folder)))].sort();
+    const sources = new Map<string, string | undefined>();
+    for(const folder of folders) {
+        const { path, source } = typeof folder === 'string' ? { path: folder, source: undefined } : folder;
+        const normalised = posix.resolve(path);
+        const known = sources.get(normalised);
+        sources.set(normalised, known ?? source);
+    }
+
+    const normalised = [...sources.keys()].sort();
     const existing: string[] = [];
     for(const folder of normalised) {
         if(await isFolder(folder)) {
@@ -59,11 +69,15 @@ export async function mountsOf(folders: readonly string[],
     const mounted: string[] = [];
     for(const folder of outermost) {
         const hidden = hiddenPartOf(folder, allFolders);
+        const source = sources.get(folder);
         if(hidden === undefined) {
             mounted.push(folder);
-        } else {
+        } else if(source === undefined) {
             problems.push(`The folder ${folder} cannot be mounted into the container, since it would hide ${hidden}`
                           + ' of the image. Remove it from the workspace or from evoal.search-path.folders.');
+        } else {
+            problems.push(`The folder ${folder} of ${source} cannot be mounted into the container, since it would`
+                          + ` hide ${hidden} of the image. Change ${source}.`);
         }
     }
 

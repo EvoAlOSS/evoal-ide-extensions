@@ -50,12 +50,35 @@ const WRONG = `module 'wrong' {
 }
 `;
 
+/** A `paths.env`, which every release has, also those before the launcher. */
+const PATHS_ENV = '# the paths of the installation\n';
+
 /**
- * A `paths.env` whose `java` writes the DL files of its folder into one file, and its folder and its
- *   arguments into another one.
+ * The launcher `bin/evoal`: `run --describe` prints the description of the Workbench's launcher, a run
+ *   writes the DL files of its folder into one file and its folder and its arguments into another one, and
+ *   a run with `-Bsleep` waits, as a long run does, until it is stopped. `exec` hands the process over, as
+ *   the launcher does to Java.
  */
-const PATHS_ENV = 'java() { cat *.dl > "$EVOAL_HOME/read.txt" 2> /dev/null;'
-                  + ' printf "%s\\n" "$PWD" "$@" > "$EVOAL_HOME/run.txt"; }\n';
+const LAUNCHER = `#!/bin/sh
+home="$(cd "$(dirname "$0")/.." && pwd)"
+if [ "$1" = run ] && [ "$2" = --describe ]; then
+  exec cat "$home/describe.json"
+fi
+cat *.dl > "$home/read.txt" 2> /dev/null
+printf "%s\\n" "$PWD" "$@" > "$home/run.txt"
+for argument in "$@"; do
+  [ "$argument" = -Bsleep ] && exec sleep 60
+done
+exit 0
+`;
+
+/** A task of `tasks.json` with a variable and options. */
+const TASKS = {
+    version: '2.0.0',
+    tasks: [{ type: 'evoal', label: 'search with a seed', file: '${workspaceFolder}/search.ol', output: 'output',
+              seed: '8964123456789012345', threads: 2 },
+            { type: 'evoal', label: 'long search', file: 'search.ol', output: 'output', arguments: ['-Bsleep'] }]
+};
 
 /**
  * The Node.js of the installation: a script that notes each start of the language server and runs it
@@ -75,9 +98,14 @@ try {
     write('one/search.ol', '');
     write('one/model.mll', '');
     write('two/runs/search.ol', '');
+    write('outside/search.ol', '');
     write('two/.vscode/settings.json', JSON.stringify({ 'evoal.search-path.main-file-directory': true }));
     write('three/wrong.dl', WRONG);
+    write('one/.vscode/tasks.json', JSON.stringify(TASKS));
     write('home/bin/paths.env', PATHS_ENV);
+    write('home/bin/evoal', LAUNCHER);
+    chmodSync(join(root, 'home/bin/evoal'), 0o755);
+    copyFileSync(join(repository, 'extensions/workbench/launcher/describe.json'), join(root, 'home/describe.json'));
     write('home/node/bin/node', NODE_SCRIPT);
     chmodSync(join(root, 'home/node/bin/node'), 0o755);
     mkdirSync(join(root, 'home/language-server'));

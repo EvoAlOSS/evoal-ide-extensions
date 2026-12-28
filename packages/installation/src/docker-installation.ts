@@ -3,14 +3,14 @@ import { stat } from 'node:fs/promises';
 import { hostname, userInfo } from 'node:os';
 import { posix } from 'node:path';
 
-import { runCommand, textOf, type CommandResult, type CommandRunner } from './command-runner.js';
+import { firstLineOf, runCommand, textOf, type CommandResult, type CommandRunner } from './command-runner.js';
 import { mountsOf, type ImageFolder } from './docker-mounts.js';
 import type {
     EvoalInstallation,
     ExecutableLaunch,
     InstallationProblem,
     RunLaunch,
-    RunRequest,
+    LauncherRequest,
     ServerLaunch
 } from './installation.js';
 import { isReleaseTag, releaseOf, remoteDigestOf, type Fetch } from './registry.js';
@@ -29,6 +29,15 @@ const PID_LABEL = 'evoal.ide.pid';
 
 /** The module of the language server in an installation. */
 const SERVER_MODULE = 'language-server/main.cjs';
+
+/** The launcher of an installation, relative to its folder. */
+const LAUNCHER = 'bin/evoal';
+
+/** How long a stopped run in a container may take to end before Docker kills it, in seconds. */
+const STOP_SECONDS = 10;
+
+/** How long the launcher may take to describe its options, in milliseconds. */
+const DESCRIBE_TIMEOUT = 60_000;
 
 /** The exit code of `unzip` if the jar has no such entry. */
 const UNZIP_NO_ENTRY = 11;
@@ -65,7 +74,7 @@ export interface DockerHost {
     readonly ids: { readonly uid: number, readonly gid: number } | undefined;
     /** The process id of the extension host. */
     readonly pid: number;
-    /** The environment of the extension host, of which a run takes `EVOAL_VM`. */
+    /** The environment of the extension host, with which the Docker command runs. */
     readonly environment: Readonly<Record<string, string | undefined>>;
     isFolder(path: string): Promise<boolean>;
     /** A new random part of the name of a container. */
@@ -172,6 +181,8 @@ export class DockerInstallation implements EvoalInstallation {
     private imageInfo?: Promise<ImageInfo | DockerProblem>;
     private container?: Promise<ServerContainer | DockerProblem>;
     private describedImage?: ImageInfo;
+    /** The id of the container of the window in which the launcher was found, so that it is looked for once. */
+    private containerWithLauncher?: string;
     private disposed = false;
 
     /**
@@ -204,8 +215,14 @@ export class DockerInstallation implements EvoalInstallation {
     }
 
     async problemForRuns(): Promise<string | undefined> {
-        const container = await this.serverContainer();
+        const container = await this.runContainer();
         return 'problem' in container ? container.problem : undefined;
+    }
+
+    /** The image with its version, commit and id, once {@link problemForRuns} has found it. */
+    async launcherIdentity(): Promise<string> {
+        const id = this.describedImage?.id;
+        return id === undefined ? this.description : `${this.description} ${id}`;
     }
 
     async languageServer(): Promise<ServerLaunch | DockerProblem> {
@@ -237,12 +254,12 @@ export class DockerInstallation implements EvoalInstallation {
     }
 
     /**
-     * @returns The run in a container of its own, with its start folder and its folders mounted, the
-     *   environment of the image, `EVOAL_VM` of the host and the variables of the run. A debugger port
-     *   is published on a random port of the host's loopback.
+     * @returns The run of the launcher in a container of its own, with its start folder and its folders
+     *   mounted, the environment of the image and the variables of the run. A debugger listens on all
+     *   interfaces of the container, and its port is published on a random port of the host's loopback.
      */
-    async runLaunch(run: RunRequest): Promise<RunLaunch | DockerProblem> {
-        const container = await this.serverContainer();
+    async runLaunch(run: LauncherRequest): Promise<RunLaunch | DockerProblem> {
+        const container = await this.runContainer();
         if('problem' in container) {
             return container;
         }
@@ -255,9 +272,11 @@ export class DockerInstallation implements EvoalInstallation {
         }
 
         const name = `evoal-ide-run-${this.host.randomName()}`;
-        const variables = { EVOAL_HOME: image.home, ...vmOf(this.host.environment), ...run.environment };
-        const debug = run.debugPort === undefined ? []
-                      : ['--publish', `127.0.0.1::${run.debugPort}`, '--env', `EVOAL_DEBUG_ADDRESS=*:${run.debugPort}`];
+        const variables = { EVOAL_HOME: image.home, ...run.environment };
+        const publish = run.debugPort === undefined ? [] : ['--publish', `127.0.0.1::${run.debugPort}`];
+        // only the container listens on all its interfaces, the host publishes the port on its loopback
+        const jdwp = run.debugPort === undefined ? [] : [`--jdwp=*:${run.debugPort}`];
+        const applicationArguments = run.applicationArguments.length === 0 ? [] : ['--', ...run.applicationArguments];
         const args = [
             'run', '--rm', '--init', '--name', name,
             ...this.labelArgs(),
@@ -266,10 +285,13 @@ export class DockerInstallation implements EvoalInstallation {
             '--workdir', run.folder,
             ...Object.entries(variables).filter(([, value]) => value !== undefined)
                                         .flatMap(([key, value]) => ['--env', `${key}=${value}`]),
-            ...debug,
+            ...publish,
             image.id,
-            run.program,
-            ...run.arguments
+            posix.join(image.home, LAUNCHER),
+            run.command,
+            ...run.arguments,
+            ...jdwp,
+            ...applicationArguments
         ];
         const digest = image.digest === undefined ? [] : [image.digest];
         const description = [this.description, ...digest].join(' ');
@@ -278,7 +300,8 @@ export class DockerInstallation implements EvoalInstallation {
             args,
             environment: { ...this.host.environment },
             folder: run.folder,
-            description
+            description,
+            stop: () => this.stopContainer(name)
         };
         if(run.debugPort === undefined) {
             return launch;
@@ -286,6 +309,34 @@ export class DockerInstallation implements EvoalInstallation {
 
         const port = run.debugPort;
         return { ...launch, debuggerAddress: signal => this.publishedAddressOf(name, port, signal) };
+    }
+
+    async launcherDescription(): Promise<string | DockerProblem> {
+        const container = await this.runContainer();
+        if('problem' in container) {
+            return container;
+        }
+
+        const launcher = posix.join(container.image.home, LAUNCHER);
+        const args = ['exec', container.id, launcher, 'run', '--describe'];
+        const result = await this.host.runner(this.settings.command, args, undefined, undefined, DESCRIBE_TIMEOUT);
+        if(result.timedOut === true) {
+            return {
+                problem: `The launcher ${launcher} of the image ${this.description} did not describe its options within`
+                         + ` ${DESCRIBE_TIMEOUT / 1000} seconds. Check that Docker works, then run again.`,
+                canRetry: true
+            };
+        }
+
+        if(result.code !== 0) {
+            return {
+                problem: `The launcher ${launcher} of the image ${this.description} cannot describe its options:`
+                         + ` ${firstLineOf(result)}`,
+                canRetry: true
+            };
+        }
+
+        return textOf(result);
     }
 
     async readJarEntry(jar: string, entry: string): Promise<Uint8Array> {
@@ -654,6 +705,38 @@ export class DockerInstallation implements EvoalInstallation {
         return ids === undefined ? [] : ['--user', `${ids.uid}:${ids.gid}`, '--group-add', '0'];
     }
 
+    /**
+     * @returns The container of the window, once it is checked that the image has the launcher, which runs
+     *   need. The check is not part of the container, whose language server works without the launcher. A
+     *   container in which the launcher was found is not checked again, since its image does not change.
+     */
+    private async runContainer(): Promise<ServerContainer | DockerProblem> {
+        const container = await this.serverContainer();
+        if('problem' in container || container.id === this.containerWithLauncher) {
+            return container;
+        }
+
+        const launcher = posix.join(container.image.home, LAUNCHER);
+        const hasLauncher = await this.docker(['exec', container.id, 'test', '-x', launcher]);
+        if(hasLauncher.code !== 0) {
+            return {
+                problem: `The image ${this.description} has no launcher ${launcher}, which runs need. EvoAl 2027.4.0`
+                         + ' and later have it. Set evoal.docker.tag to nightly or to a release from 2027.4.0 on.',
+                canRetry: false
+            };
+        }
+
+        this.containerWithLauncher = container.id;
+        return container;
+    }
+
+    /**
+     * Stops the container of a run. A container that has ended already is no failure.
+     */
+    private async stopContainer(name: string): Promise<void> {
+        await this.docker(['stop', '--time', String(STOP_SECONDS), name]);
+    }
+
     private docker(args: readonly string[], onLine?: (line: string) => void): Promise<CommandResult> {
         return this.host.runner(this.settings.command, args, onLine);
     }
@@ -725,14 +808,6 @@ function variableOf(environment: readonly string[], name: string): string | unde
 }
 
 /**
- * @returns `EVOAL_VM` of the environment, with which a user gives the JVM of a run its options.
- */
-function vmOf(environment: Readonly<Record<string, string | undefined>>): Record<string, string> {
-    const vm = environment.EVOAL_VM;
-    return vm === undefined ? {} : { EVOAL_VM: vm };
-}
-
-/**
  * @returns Whether the first version is before the second.
  */
 function isBefore(version: readonly number[], other: readonly number[]): boolean {
@@ -744,15 +819,6 @@ function isBefore(version: readonly number[], other: readonly number[]): boolean
     }
 
     return false;
-}
-
-/**
- * @returns The first line of the standard error of a command, with a full stop at its end.
- */
-function firstLineOf(result: CommandResult): string {
-    const line = result.stderr.split('\n').map(text => text.trim()).find(text => text !== '')
-                 ?? result.startError ?? `exit code ${result.code}`;
-    return /[.!?]$/.test(line) ? line : `${line}.`;
 }
 
 function recordOf(value: unknown): Record<string, unknown> {

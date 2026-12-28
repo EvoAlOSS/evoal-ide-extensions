@@ -91,6 +91,19 @@ describe('given a folder that would hide a part of the image', () => {
         expect(mounts.folders).toEqual([]);
         expect(mounts.problems[0]).toContain('The folder / cannot be mounted');
     });
+
+    test('a folder of a run that cannot be mounted names what names it and says to change that', async () => {
+        const folders = [
+            { path: '/home/anna/project' },
+            { path: '/', source: 'the property targetPoints of the task' }
+        ];
+        const mounts = await mountsOf(folders, HOME, existing('/', '/home/anna/project'));
+
+        expect(mounts.problems).toEqual([
+            'The folder / of the property targetPoints of the task cannot be mounted into the container, since it'
+            + ' would hide the installation /opt/evoal of the image. Change the property targetPoints of the task.'
+        ]);
+    });
 });
 
 describe('given a folder with a comma or a quote in its path', () => {

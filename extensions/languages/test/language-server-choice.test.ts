@@ -27,6 +27,8 @@ function installationWith(server: ServerLaunch | NoServer): EvoalInstallation {
         problemForRuns: () => Promise.resolve(undefined),
         languageServer: () => Promise.resolve(server),
         runLaunch: () => Promise.resolve({ problem: 'no runs in this test' }),
+        launcherDescription: () => Promise.resolve({ problem: 'no runs in this test' }),
+        launcherIdentity: () => Promise.resolve('/opt/evoal'),
         readJarEntry: () => Promise.reject(new Error('no jars in this test')),
         dispose: () => Promise.resolve()
     };

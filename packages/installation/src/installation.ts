@@ -48,14 +48,16 @@ export interface InstallationProblem {
 export type NoServer = InstallationProblem;
 
 /**
- * A program that runs in an installation, e.g. the run script of EvoAl Workbench or, later, the
- *   launcher `bin/evoal`.
+ * A run of the launcher `bin/evoal` of an installation, e.g. `evoal run <file> [options]`.
  */
-export interface RunRequest {
-    /** The program, e.g. `bash`. */
-    readonly program: string;
+export interface LauncherRequest {
+    /** The command of the launcher. */
+    readonly command: 'run';
+    /** The arguments and the options of the command, which come before `--`. */
     readonly arguments: readonly string[];
-    /** The folder in which the program starts, on the disk of this system. */
+    /** The `-B` arguments, which go after `--` to the application unchanged. */
+    readonly applicationArguments: readonly string[];
+    /** The folder in which the run starts, on the disk of this system. */
     readonly folder: string;
     /**
      * The variables that the run adds to the environment of the installation, `undefined` for one that
@@ -64,11 +66,26 @@ export interface RunRequest {
     readonly environment: Readonly<Record<string, string | undefined>>;
     /**
      * The folders that the run reads or writes besides its start folder, e.g. the folders of the
-     *   search path and the folder of a data file, so that an installation in a container can see them.
+     *   search path and of the output, so that an installation in a container can see them.
      */
-    readonly folders: readonly string[];
-    /** The port on which the Java debugger of the run listens, if the run waits for one. */
+    readonly folders: readonly RunFolder[];
+    /**
+     * The port on which the Java debugger of the run listens, if the run waits for one. The installation
+     *   adds `--jdwp` with the address that the port needs where the run works.
+     */
     readonly debugPort?: number;
+}
+
+/**
+ * A folder that a run reads or writes, on the disk of this system.
+ */
+export interface RunFolder {
+    readonly path: string;
+    /**
+     * What names the folder, for a message that says what to change, e.g. `the property targetPoints of the
+     *   task`. Without it, the folder comes from the workspace or the search path.
+     */
+    readonly source?: string;
 }
 
 /**
@@ -88,6 +105,12 @@ export interface RunLaunch {
      *   the request, e.g. the port that a container publishes. `undefined` if there is nothing to say.
      */
     debuggerAddress?(signal: AbortSignal): Promise<string | undefined>;
+
+    /**
+     * Stops the run where the signal to the process does not reach it, e.g. a container. The caller also
+     *   ends its process. It never fails, and it works after the installation was disposed.
+     */
+    stop?(): Promise<void>;
 }
 
 /**
@@ -112,7 +135,20 @@ export interface EvoalInstallation {
      * @returns How the run starts in the installation, or what keeps it from starting, which
      *   {@link problemForRuns} also says.
      */
-    runLaunch(run: RunRequest): Promise<RunLaunch | InstallationProblem>;
+    runLaunch(run: LauncherRequest): Promise<RunLaunch | InstallationProblem>;
+
+    /**
+     * @returns What `bin/evoal run --describe` of the installation prints: its commands, applications and
+     *   options as JSON with the version of its contract, or why it cannot say it.
+     */
+    launcherDescription(): Promise<string | InstallationProblem>;
+
+    /**
+     * @returns What changes when the launcher of the installation may describe itself differently, e.g. its
+     *   folder with the times of the last change of the launcher and the modules, after
+     *   {@link problemForRuns} found no problem. A cache of the description is kept by it.
+     */
+    launcherIdentity(): Promise<string>;
 
     /**
      * Reads an entry of a jar of the installation, e.g. a DL file that the language server names as

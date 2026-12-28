@@ -43,6 +43,9 @@ switch(args[0]) {
     case 'port':
         console.log('127.0.0.1:55001');
         break;
+    case 'stop':
+        // the container of a run ends with the client, which gets the signal as well
+        break;
     case 'rm':
         for(const id of args.slice(1).filter(arg => !arg.startsWith('-'))) {
             rmSync(join(folder, `${id}.container`), { force: true });
@@ -112,6 +115,8 @@ function run(options: readonly string[]): void {
     }
 
     const child = spawn(program, programArgs, { cwd: workdir, env: environment, stdio: 'inherit' });
+    // the client of Docker forwards the signal to the container
+    process.on('SIGTERM', () => child.kill('SIGTERM'));
     child.on('exit', code => process.exit(code ?? 1));
 }
 

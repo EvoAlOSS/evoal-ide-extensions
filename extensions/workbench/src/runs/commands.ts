@@ -1,5 +1,5 @@
 /** The commands of the feature module `runs`, as `contributes.commands` of `package.json` declares them. */
-export const COMMANDS: readonly string[] = ['evoal.runAlg', 'evoal.runEval', 'evoal.setSurrogateFolder'];
+export const COMMANDS: readonly string[] = ['evoal.runAlg', 'evoal.runEval'];
 
 /**
  * @param registered The commands that VS Code knows already.

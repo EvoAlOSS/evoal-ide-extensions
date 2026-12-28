@@ -1,0 +1,175 @@
+{
+  "contract" : "1.0",
+  "commands" : [ {
+    "name" : "run",
+    "usage" : "evoal run <file> [options] [-- <-B arguments>]",
+    "arguments" : [ "<file>" ],
+    "inputs" : [ "<file>" ],
+    "applications" : [ {
+      "name" : "heuristic-search",
+      "plugin" : "optimisation.api",
+      "extension" : ".ol",
+      "selectingOption" : null,
+      "argumentKeys" : [ "optimisation:optimisation-configuration-file" ],
+      "requiredOptions" : [ "--output" ]
+    }, {
+      "name" : "heuristic-search-evaluation",
+      "plugin" : "optimisation.api",
+      "extension" : ".ol",
+      "selectingOption" : "--runs",
+      "argumentKeys" : [ "optimisation:optimisation-configuration-file" ],
+      "requiredOptions" : [ "--output" ]
+    }, {
+      "name" : "surrogate-training",
+      "plugin" : "surrogate.api",
+      "extension" : ".mll",
+      "selectingOption" : null,
+      "argumentKeys" : [ "surrogate:configuration-file" ],
+      "requiredOptions" : [ ]
+    }, {
+      "name" : "de.evoal.pipeline.pipeline-runner",
+      "plugin" : "generator.main",
+      "extension" : ".generator",
+      "selectingOption" : null,
+      "argumentKeys" : [ "pipeline:configuration-file" ],
+      "requiredOptions" : [ ]
+    } ]
+  }, {
+    "name" : "convert-arff",
+    "usage" : "evoal convert-arff <input.arff> <specification.ddl> <output> [options] [-- <-B arguments>]",
+    "arguments" : [ "<input.arff>", "<specification.ddl>", "<output>" ],
+    "inputs" : [ "<input.arff>", "<specification.ddl>" ],
+    "applications" : [ {
+      "name" : "convert-arff",
+      "plugin" : "core.arff",
+      "extension" : null,
+      "selectingOption" : null,
+      "argumentKeys" : [ "arff:input", "arff:ddl-specification", "arff:output" ],
+      "requiredOptions" : [ ]
+    } ]
+  }, {
+    "name" : "arff-to-ddl",
+    "usage" : "evoal arff-to-ddl <input.arff> <output.ddl> [options] [-- <-B arguments>]",
+    "arguments" : [ "<input.arff>", "<output.ddl>" ],
+    "inputs" : [ "<input.arff>" ],
+    "applications" : [ {
+      "name" : "extract-data-definition-from-arff",
+      "plugin" : "core.arff",
+      "extension" : null,
+      "selectingOption" : null,
+      "argumentKeys" : [ "arff:input", "arff:output" ],
+      "requiredOptions" : [ ]
+    } ]
+  } ],
+  "options" : [ {
+    "name" : "--output",
+    "value" : "<folder>",
+    "valueRequired" : true,
+    "repeatable" : false,
+    "handledByScript" : false,
+    "key" : "optimisation:evaluation-output-folder",
+    "plugin" : "optimisation.api",
+    "applications" : [ "heuristic-search", "heuristic-search-evaluation" ],
+    "help" : "The folder for the output. The statistics of a run go to <folder>/<name of the OL file without .ol>."
+  }, {
+    "name" : "--runs",
+    "value" : "<n>",
+    "valueRequired" : true,
+    "repeatable" : false,
+    "handledByScript" : false,
+    "key" : "optimisation:evaluation-iterations",
+    "plugin" : "optimisation.api",
+    "applications" : [ "heuristic-search-evaluation" ],
+    "help" : "Runs the search of the OL file n times as an evaluation, for every target point if --target-points is given. n is a positive integer."
+  }, {
+    "name" : "--target-points",
+    "value" : "<file>",
+    "valueRequired" : true,
+    "repeatable" : false,
+    "handledByScript" : false,
+    "key" : "optimisation:target-points-file",
+    "plugin" : "optimisation.api",
+    "applications" : [ "heuristic-search-evaluation" ],
+    "help" : "A data file (e.g. JSON or CSV) with one target per row: values of the search and optimisation features. The evaluation runs the search for every target."
+  }, {
+    "name" : "--training-data",
+    "value" : "<file>",
+    "valueRequired" : true,
+    "repeatable" : false,
+    "handledByScript" : false,
+    "key" : "surrogate:training-data-file",
+    "plugin" : "surrogate.api",
+    "applications" : [ "heuristic-search", "heuristic-search-evaluation" ],
+    "help" : "The training data of a 'training-population' without 'training-file' in a search with a surrogate."
+  }, {
+    "name" : "--search-path",
+    "value" : "<folder>",
+    "valueRequired" : true,
+    "repeatable" : true,
+    "handledByScript" : false,
+    "key" : "core:search-path",
+    "plugin" : "core.main",
+    "applications" : [ "heuristic-search", "heuristic-search-evaluation", "surrogate-training", "de.evoal.pipeline.pipeline-runner", "convert-arff", "extract-data-definition-from-arff" ],
+    "help" : "A folder in which the run looks for DSL files, after the folder of the run and before the plugins. The folders are searched in the order of the options."
+  }, {
+    "name" : "--seed",
+    "value" : "<n>",
+    "valueRequired" : true,
+    "repeatable" : false,
+    "handledByScript" : false,
+    "key" : "core:seed",
+    "plugin" : "core.main",
+    "applications" : [ "heuristic-search", "heuristic-search-evaluation", "surrogate-training", "de.evoal.pipeline.pipeline-runner", "convert-arff", "extract-data-definition-from-arff" ],
+    "help" : "The seed of all random numbers (a long value). Without a seed, EvoAl chooses one and prints it."
+  }, {
+    "name" : "--threads",
+    "value" : "<n>",
+    "valueRequired" : true,
+    "repeatable" : false,
+    "handledByScript" : false,
+    "key" : "core:evaluation-threads",
+    "plugin" : "core.main",
+    "applications" : [ "heuristic-search", "heuristic-search-evaluation", "surrogate-training", "de.evoal.pipeline.pipeline-runner", "convert-arff", "extract-data-definition-from-arff" ],
+    "help" : "The number of threads that evaluate candidates or run other parallel work (default: the number of processors). The results do not depend on it."
+  }, {
+    "name" : "--logging",
+    "value" : "<level>",
+    "valueRequired" : true,
+    "repeatable" : false,
+    "handledByScript" : false,
+    "key" : "core:logging",
+    "plugin" : "core.main",
+    "applications" : [ "heuristic-search", "heuristic-search-evaluation", "surrogate-training", "de.evoal.pipeline.pipeline-runner", "convert-arff", "extract-data-definition-from-arff" ],
+    "help" : "The logging level: TRACE, DEBUG, INFO, WARN, ERROR (the default) or OFF."
+  }, {
+    "name" : "--jvm",
+    "value" : "<option>",
+    "valueRequired" : true,
+    "repeatable" : true,
+    "handledByScript" : true,
+    "key" : null,
+    "plugin" : null,
+    "applications" : [ "heuristic-search", "heuristic-search-evaluation", "surrogate-training", "de.evoal.pipeline.pipeline-runner", "convert-arff", "extract-data-definition-from-arff" ],
+    "help" : "Passes one option to the Java virtual machine, e.g. --jvm -Xmx4g. The option may contain spaces."
+  }, {
+    "name" : "--jdwp",
+    "value" : "<[host:]port>",
+    "valueRequired" : false,
+    "repeatable" : false,
+    "handledByScript" : true,
+    "key" : null,
+    "plugin" : null,
+    "applications" : [ "heuristic-search", "heuristic-search-evaluation", "surrogate-training", "de.evoal.pipeline.pipeline-runner", "convert-arff", "extract-data-definition-from-arff" ],
+    "help" : "Waits for a Java debugger (JDWP) on the port, 1044 by default, before EvoAl starts, so also before EvoAl checks the other arguments. The value needs '=' and is <port> or <host>:<port> with a port from 1 to 65535, an IPv6 host in brackets, e.g. --jdwp='[::1]:5005'. Without a host, only this machine can connect. The host * (also 0.0.0.0, [::] or ::) opens the port on all network interfaces, and anyone who reaches it can run code in EvoAl. Quote * in the shell, e.g. --jdwp='*:5005'."
+  }, {
+    "name" : "--folder",
+    "value" : "<folder>",
+    "valueRequired" : true,
+    "repeatable" : false,
+    "handledByScript" : true,
+    "key" : null,
+    "plugin" : null,
+    "applications" : [ "heuristic-search", "heuristic-search-evaluation", "surrogate-training", "de.evoal.pipeline.pipeline-runner", "convert-arff", "extract-data-definition-from-arff" ],
+    "help" : "Runs in the folder instead of the current folder. Relative paths of the file, of the options and of the -B arguments are relative to it."
+  } ]
+}

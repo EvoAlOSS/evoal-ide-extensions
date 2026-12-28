@@ -1,221 +1,154 @@
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { delimiter, join, resolve } from 'node:path';
+import { describe, expect, test } from 'vitest';
 
-import { afterAll, beforeAll, describe, expect, test } from 'vitest';
-
-import type { RunLaunch } from '@evoal/languages-api';
+import type { LauncherRequest, RunLaunch } from '@evoal/languages-api';
 
 import { startRun } from '../src/runs/run-process.ts';
-import { ScriptBuilder, type RunCommand } from '../src/runs/script-builder.ts';
+
+/** The call of the launcher that the tests show. */
+const REQUEST: LauncherRequest = {
+    command: 'run',
+    arguments: ['/ws/my project/search.ol', '--output=output'],
+    applicationArguments: [],
+    folder: '/tmp',
+    environment: {},
+    folders: []
+};
 
 /**
- * A run: the call of the run script and how the local installation starts it.
+ * @param script The script that `sh` runs instead of the launcher.
+ * @returns A launch of the script.
  */
-interface Run {
-    readonly command: RunCommand;
-    readonly launch: RunLaunch;
-}
-
-/** The folder of the extension, with the run script. */
-const EXTENSION = resolve(import.meta.dirname, '..');
-
-/** A `paths.env` as the one of EvoAl, whose `java` prints its folder and its arguments instead. */
-const PATHS_ENV = `
-EVOAL_JVM_ARGUMENTS=( --module-path "$EVOAL_HOME/modules/" )
-java() {
-  echo "folder <$PWD>"
-  printf 'argument <%s>\\n' "$@"
-  echo "to the standard error" >&2
-  return 3
-}`;
-
-let root: string;
-
-/** The file that the java of the temporary folder creates. */
-let javaMarker: string;
-
-beforeAll(() => {
-    const temporaryFolder = tmpdir();
-    const prefix = join(temporaryFolder, 'evoal run-');
-    const createdFolder = mkdtempSync(prefix);
-    root = realpathSync(createdFolder);
-    javaMarker = join(root, 'java started');
-    for(const folder of ['my evoal/bin', 'empty evoal', 'my workspace', 'bin']) {
-        const path = join(root, folder);
-        mkdirSync(path, { recursive: true });
-    }
-
-    const pathsEnv = join(root, 'my evoal/bin/paths.env');
-    writeFileSync(pathsEnv, PATHS_ENV);
-    // a java on the PATH that leaves a marker, for the runs that must not start java
-    const java = join(root, 'bin/java');
-    writeFileSync(java, `#!/bin/sh\ntouch '${javaMarker}'\n`);
-    chmodSync(java, 0o755);
-});
-
-afterAll(() => rmSync(root, { recursive: true, force: true }));
-
-/**
- * @param home The installation of EvoAl below the temporary folder.
- * @returns The evaluation of the file in the workspace, started as the local installation starts it,
- *   with the java of the temporary folder first on the PATH.
- */
-function runOf(file: string, home: string = 'my evoal'): Run {
-    const workspace = join(root, 'my workspace');
-    const installation = join(root, home);
-    const builder = new ScriptBuilder(EXTENSION, {
-        installation: { kind: 'local', home: installation },
-        searchPath: [workspace],
-        startFolder: workspace
-    });
-    const filePath = join(workspace, file);
-    const command = builder.buildEvalScript(filePath);
-    expect(command).toBeDefined();
-    const javaFolder = join(root, 'bin');
-    const path = [javaFolder, process.env.PATH].join(delimiter);
-    const launch: RunLaunch = {
-        command: command!.script,
-        args: command!.arguments,
-        environment: { ...process.env, EVOAL_HOME: installation, ...command!.environment, PATH: path },
-        folder: workspace,
-        description: installation
+function launchOf(script: string, changes: Partial<RunLaunch> = {}): RunLaunch {
+    return {
+        command: '/bin/sh',
+        args: ['-c', script],
+        environment: { PATH: process.env.PATH },
+        folder: '/tmp',
+        description: '/opt/evoal',
+        ...changes
     };
+}
 
-    return { command: command!, launch };
+/** What a run reported, and how it ended. */
+interface RunResult {
+    readonly code: number | undefined;
+    readonly output: string;
 }
 
 /**
- * @returns What the run reports.
+ * Runs the launch and collects what it reports.
+ *
+ * @param killDelay How long a stopped run may take to end before it is killed, in milliseconds.
  */
-async function outputOf({ command, launch }: Run): Promise<string> {
-    const texts: string[] = [];
-    await startRun(launch, command, text => texts.push(text));
+async function run(launch: RunLaunch,
+                   request: LauncherRequest = REQUEST,
+                   stopped: AbortSignal = new AbortController().signal,
+                   killDelay?: number): Promise<RunResult> {
+    let output = '';
+    const report = (text: string): void => {
+        output += text;
+    };
+    const code = await startRun(launch, request, report, stopped, killDelay);
 
-    return texts.join('');
+    return { code, output };
 }
 
-describe('given an installation whose java prints its folder and its arguments', () => {
-    test('a run reports its command, its output and its exit code, also for paths with spaces', async () => {
-        // given
-        const run = runOf('search.ol');
-
+describe('given a run that starts', () => {
+    test('it shows the call of the launcher, the installation, the output and the exit code', async () => {
         // when
-        const output = await outputOf(run);
+        const { code, output } = await run(launchOf('echo output; echo error >&2; exit 3'));
 
         // then
-        const [line, installationLine] = output.split('\n');
-        const script = join(EXTENSION, 'bland_script.sh');
-        expect(line).toBe(`${script} '${root}/my workspace'`
-                          + ' -Bcore:main=heuristic-search-evaluation'
-                          + ` '-Boptimisation:optimisation-configuration-file=${root}/my workspace/search.ol'`
-                          + ' -Boptimisation:evaluation-iterations=10 -Boptimisation:evaluation-output-folder=output'
-                          + ` '-Bcore:search-path=${root}/my workspace'`);
-        expect(installationLine).toBe(`The run uses the installation ${root}/my evoal.`);
-        expect(output).toContain(`folder <${root}/my workspace>\n`);
-        expect(output).toContain(`argument <${root}/my evoal/modules/>\n`);
-        const configuration = `-Boptimisation:optimisation-configuration-file=${root}/my workspace/search.ol`;
-        expect(output).toContain(`argument <${configuration}>\n`);
-        expect(output).toContain('to the standard error\n');
-        expect(output).toMatch(/\nExit code: 3\n$/);
+        expect(code).toBe(3);
+        expect(output).toContain("evoal run '/ws/my project/search.ol' --output=output\n"
+                                 + 'The run uses the installation /opt/evoal.\n');
+        expect(output).toContain('output\n');
+        expect(output).toContain('error\n');
+        expect(output.endsWith('Exit code: 3\n')).toBe(true);
     });
 
-    test('no shell reads the name of a file', async () => {
-        // given
-        const name = 'a $(echo b) `echo c` "d\' ;&.ol';
-        const run = runOf(name);
-
+    test('the -B arguments are shown after --', async () => {
         // when
-        const output = await outputOf(run);
+        const { output } = await run(launchOf('exit 0'), { ...REQUEST, applicationArguments: ['-Bcore:override=a'] });
 
         // then
-        const configuration = `-Boptimisation:optimisation-configuration-file=${root}/my workspace/${name}`;
-        expect(output).toContain(`argument <${configuration}>\n`);
+        expect(output).toContain('--output=output -- -Bcore:override=a\n');
     });
-});
 
-describe('given a run script that cannot be started', () => {
-    test.each([
-        ['', 'ENOENT'],
-        // no folder, for which spawn throws the error
-        ['my evoal/bin/paths.env', 'ENOTDIR']
-    ])('the run reports it, with the extension in "%s"', async (extension, code) => {
-        // given
-        const run = runOf('search.ol');
-        const script = join(root, extension, 'bland_script.sh');
-
+    test('a local debug run waits on its port of this machine', async () => {
         // when
-        const output = await outputOf({ ...run, launch: { ...run.launch, command: script } });
+        const { output } = await run(launchOf('sleep 0.2'), { ...REQUEST, debugPort: 53817 });
 
         // then
-        const failure = new RegExp(`\\nThe run cannot be started: .*${code}\\n$`);
-        expect(output).toMatch(failure);
+        expect(output).toContain('The run waits for the Java debugger at localhost:53817, which only this machine'
+                                 + ' reaches.\n');
+    });
+
+    test('a debug run in a container waits on the port that the installation names', async () => {
+        // given
+        const launch = launchOf('sleep 0.2', { debuggerAddress: () => Promise.resolve('127.0.0.1:55001') });
+
+        // when
+        const { output } = await run(launch, { ...REQUEST, debugPort: 1044 });
+
+        // then
+        expect(output).toContain('The run waits for the Java debugger at 127.0.0.1:55001. The port of the container is'
+                                 + ' published only on 127.0.0.1 of this machine, so the warning of the launcher'
+                                 + ' about all network interfaces concerns the container only.\n');
     });
 });
 
-describe('given an installation without bin/paths.env', () => {
-    test('the run script stops with exit code 1 and names the file, and java does not start', async () => {
+describe('given a run that is stopped', () => {
+    test('its installation is stopped, e.g. its container, and its process ends', async () => {
         // given
-        const run = runOf('search.ol', 'empty evoal');
+        const stopped = new AbortController();
+        let installationStopped = false;
+        // the launcher hands its process over to Java, as exec does here
+        const launch = launchOf('echo started; exec sleep 10', {
+            stop: () => {
+                installationStopped = true;
+                return Promise.resolve();
+            }
+        });
 
         // when
-        const output = await outputOf(run);
+        const running = run(launch, REQUEST, stopped.signal);
+        await new Promise(resolve => setTimeout(resolve, 200));
+        stopped.abort();
+        const { code, output } = await running;
 
         // then
-        expect(output).toContain(`${root}/empty evoal/bin/paths.env cannot be read`);
-        expect(output).toMatch(/\nExit code: 1\n$/);
-        const javaStarted = existsSync(javaMarker);
-        expect(javaStarted).toBe(false);
+        expect(installationStopped).toBe(true);
+        expect(code).toBeUndefined();
+        expect(output).toContain('The run is stopped.\nStopped by the signal SIGTERM\n');
+    });
+
+    test('a run that ignores SIGTERM is killed after the delay', async () => {
+        // given
+        const stopped = new AbortController();
+        // sleep keeps the ignored SIGTERM of the shell
+        const launch = launchOf('trap "" TERM; echo started; exec sleep 10');
+
+        // when
+        const running = run(launch, REQUEST, stopped.signal, 300);
+        await new Promise(resolve => setTimeout(resolve, 200));
+        stopped.abort();
+        const { code, output } = await running;
+
+        // then
+        expect(code).toBeUndefined();
+        expect(output).toContain('The run is stopped.\nThe run did not end within 0.3 seconds and is killed.\n'
+                                 + 'Stopped by the signal SIGKILL\n');
     });
 });
 
-describe('given no EVOAL_HOME', () => {
-    test('the run script stops with exit code 1 and names the setting, and java does not start', async () => {
-        // given
-        const run = runOf('search.ol');
-        const environment = { ...run.launch.environment };
-        delete environment.EVOAL_HOME;
-
+describe('given a run that cannot start', () => {
+    test('it says why', async () => {
         // when
-        const output = await outputOf({ ...run, launch: { ...run.launch, environment } });
+        const { code, output } = await run(launchOf('', { command: '/no/such/launcher' }));
 
         // then
-        expect(output).toContain('EVOAL_HOME is not set. Set evoal.home to the folder of the EvoAl installation.');
-        expect(output).toMatch(/\nExit code: 1\n$/);
-        const javaStarted = existsSync(javaMarker);
-        expect(javaStarted).toBe(false);
-    });
-});
-
-describe('given an installation that says where the Java debugger attaches', () => {
-    test('the run reports the address once it has started', async () => {
-        // given
-        const run = runOf('search.ol');
-        const launch: RunLaunch = { ...run.launch, debuggerAddress: () => Promise.resolve('127.0.0.1:55001') };
-
-        // when
-        const output = await outputOf({ ...run, launch });
-
-        // then
-        expect(output).toContain('The run waits for the Java debugger at 127.0.0.1:55001.\n');
-    });
-
-    test('the questions for the address end with the run, which then reports nothing about it', async () => {
-        // given
-        const run = runOf('search.ol');
-        let signal: AbortSignal | undefined;
-        const debuggerAddress = (ended: AbortSignal): Promise<string | undefined> => {
-            signal = ended;
-            return new Promise(resolve => ended.addEventListener('abort', () => resolve(undefined)));
-        };
-        const launch: RunLaunch = { ...run.launch, debuggerAddress };
-
-        // when
-        const output = await outputOf({ ...run, launch });
-        await Promise.resolve();
-
-        // then
-        expect(signal?.aborted).toBe(true);
-        expect(output).not.toContain('Java debugger');
+        expect(code).toBeUndefined();
+        expect(output).toContain('The run cannot be started: spawn /no/such/launcher ENOENT\n');
     });
 });

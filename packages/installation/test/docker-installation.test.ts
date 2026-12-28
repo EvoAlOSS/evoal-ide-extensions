@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest';
 
 import type { CommandResult } from '../src/command-runner.ts';
 import { DockerInstallation, imageInfoOf, type DockerHost, type PullProgress } from '../src/docker-installation.ts';
+import type { LauncherRequest } from '../src/installation.ts';
 
 /** The image with its tag of the tests. */
 const REFERENCE = 'ghcr.io/evoaloss/evoal:nightly';
@@ -119,13 +120,17 @@ function installationOf(docker: FakeDocker, changes: Partial<DockerHost> = {},
                                   progress);
 }
 
-/** A run of the run script of EvoAl Workbench. */
-const RUN = {
-    program: 'bash',
-    arguments: ['-c', 'echo run', 'bland_script.sh', '/home/anna/project', '-Bcore:main=heuristic-search'],
+/** A run of the launcher, as EvoAl Workbench asks for it. */
+const RUN: LauncherRequest = {
+    command: 'run',
+    arguments: ['/home/anna/project/search.ol', '--output', 'output', '--search-path', '/home/anna/shared'],
+    applicationArguments: [],
     folder: '/home/anna/project',
     environment: {},
-    folders: ['/home/anna/shared', '/home/anna/data']
+    folders: [
+        { path: '/home/anna/shared' },
+        { path: '/home/anna/data', source: 'the property trainingData of the task' }
+    ]
 };
 
 describe('given Docker and the image', () => {
@@ -137,7 +142,8 @@ describe('given Docker and the image', () => {
         expect(launch).toEqual({
             kind: 'executable',
             command: 'docker',
-            args: ['exec', '--interactive', 'c0ffee', '/opt/evoal/node/bin/node', '/opt/evoal/language-server/main.cjs'],
+            args: ['exec', '--interactive', 'c0ffee', '/opt/evoal/node/bin/node',
+                   '/opt/evoal/language-server/main.cjs'],
             otherProcessIds: true
         });
     });
@@ -196,13 +202,13 @@ describe('given Docker and the image', () => {
         expect(docker.callsOf('rm')).toEqual([['docker', 'rm', '--force', 'c0ffee']]);
     });
 
-    test('a run runs in a container of its own with its folders, the image environment and EVOAL_VM', async () => {
+    test('a run starts the launcher in a container of its own with its folders and the image environment', async () => {
         const docker = new FakeDocker();
         const installation = installationOf(docker, {
             environment: { PATH: '/usr/bin', HOME: '/home/anna', EVOAL_VM: '-Xmx8g' }
         });
 
-        const launch = await installation.runLaunch({ ...RUN, environment: { EVOAL_DEBUG: 'true' } });
+        const launch = await installation.runLaunch({ ...RUN, environment: { EVOAL_SEED: '42' } });
 
         expect(launch).toMatchObject({
             command: 'docker',
@@ -217,10 +223,81 @@ describe('given Docker and the image', () => {
             '--mount', 'type=bind,source=/home/anna/project,target=/home/anna/project',
             '--mount', 'type=bind,source=/home/anna/shared,target=/home/anna/shared',
             '--workdir', '/home/anna/project',
-            '--env', 'EVOAL_HOME=/opt/evoal', '--env', 'EVOAL_VM=-Xmx8g', '--env', 'EVOAL_DEBUG=true',
+            '--env', 'EVOAL_HOME=/opt/evoal', '--env', 'EVOAL_SEED=42',
             IMAGE_ID,
-            'bash', ...RUN.arguments
+            '/opt/evoal/bin/evoal', 'run', ...RUN.arguments
         ]);
+    });
+
+    test('the -B arguments of a run go after --', async () => {
+        const docker = new FakeDocker();
+        const installation = installationOf(docker);
+
+        const launch = await installation.runLaunch({ ...RUN, applicationArguments: ['-Bcore:override=a.b=1'] });
+
+        const end = ['run', ...RUN.arguments, '--', '-Bcore:override=a.b=1'];
+        expect('args' in launch && launch.args.slice(-end.length)).toEqual(end);
+    });
+
+    test('a stopped run stops its container, also after the installation was disposed', async () => {
+        const docker = new FakeDocker().answer(['stop'], ok(''));
+        const installation = installationOf(docker);
+
+        const launch = await installation.runLaunch(RUN);
+        await installation.dispose();
+        await ('stop' in launch ? launch.stop?.() : undefined);
+
+        expect(docker.callsOf('stop')).toEqual([['docker', 'stop', '--time', '10', 'evoal-ide-run-name2']]);
+    });
+
+    test('a run in an image without the launcher does not start, and its language server still does', async () => {
+        const docker = new FakeDocker().answer(['exec', 'c0ffee', 'test', '-x', '/opt/evoal/bin/evoal'], failed(''));
+        const installation = installationOf(docker);
+
+        const launch = await installation.runLaunch(RUN);
+        const server = await installation.languageServer();
+
+        expect(launch).toEqual({
+            problem: `The image ${REFERENCE} (nightly, 84f2860) has no launcher /opt/evoal/bin/evoal, which runs need.`
+                     + ' EvoAl 2027.4.0 and later have it. Set evoal.docker.tag to nightly or to a release from'
+                     + ' 2027.4.0 on.',
+            canRetry: false
+        });
+        expect(server).toMatchObject({ kind: 'executable' });
+    });
+
+    test('the launcher describes its options in the container of the window', async () => {
+        const docker = new FakeDocker().answer(['exec', 'c0ffee', '/opt/evoal/bin/evoal', 'run', '--describe'],
+                                               ok('{ "contract" : "1.0" }\n'));
+
+        const description = await installationOf(docker).launcherDescription();
+
+        expect(description).toBe('{ "contract" : "1.0" }');
+    });
+
+    test('a launcher that does not describe its options in time says so, and trying again may work', async () => {
+        const timedOut = { code: undefined, stdout: Buffer.alloc(0), stderr: '', timedOut: true };
+        const docker = new FakeDocker().answer(['exec', 'c0ffee', '/opt/evoal/bin/evoal'], timedOut);
+
+        const description = await installationOf(docker).launcherDescription();
+
+        expect(description).toEqual({
+            problem: `The launcher /opt/evoal/bin/evoal of the image ${REFERENCE} (nightly, 84f2860) did not describe`
+                     + ' its options within 60 seconds. Check that Docker works, then run again.',
+            canRetry: true
+        });
+    });
+
+    test('a launcher that cannot describe its options says why, and trying again may work', async () => {
+        const docker = new FakeDocker().answer(['exec', 'c0ffee', '/opt/evoal/bin/evoal'], failed('java: not found'));
+
+        const description = await installationOf(docker).launcherDescription();
+
+        expect(description).toEqual({
+            problem: `The launcher /opt/evoal/bin/evoal of the image ${REFERENCE} (nightly, 84f2860) cannot describe`
+                     + ' its options: java: not found.',
+            canRetry: true
+        });
     });
 
     test('a run that waits for a debugger publishes its port on the loopback and says the address', async () => {
@@ -229,9 +306,8 @@ describe('given Docker and the image', () => {
 
         const launch = await installation.runLaunch({ ...RUN, debugPort: 1044 });
 
-        expect('args' in launch && launch.args).toEqual(expect.arrayContaining([
-            '--publish', '127.0.0.1::1044', '--env', 'EVOAL_DEBUG_ADDRESS=*:1044'
-        ]));
+        expect('args' in launch && launch.args).toEqual(expect.arrayContaining(['--publish', '127.0.0.1::1044']));
+        expect('args' in launch && launch.args.at(-1)).toBe('--jdwp=*:1044');
         const address = 'problem' in launch ? undefined : await launch.debuggerAddress?.(new AbortController().signal);
         expect(address).toBe('127.0.0.1:55001');
     });
@@ -258,7 +334,7 @@ describe('given Docker and the image', () => {
                                                                              || FOLDERS.includes(path));
         const installation = installationOf(docker, { isFolder });
 
-        const launch = await installation.runLaunch({ ...RUN, folders: ['/opt/java'] });
+        const launch = await installation.runLaunch({ ...RUN, folders: [{ path: '/opt/java' }] });
 
         expect('problem' in launch && launch.problem).toContain('would hide the Java /opt/java/openjdk of the image');
     });
@@ -268,13 +344,51 @@ describe('given Docker and the image', () => {
         const isFolder = (path: string): Promise<boolean> => Promise.resolve(path === '/opt' || FOLDERS.includes(path));
         const installation = installationOf(docker, { isFolder });
 
-        const launch = await installation.runLaunch({ ...RUN, folders: ['/opt'] });
+        const launch = await installation.runLaunch({ ...RUN, folders: [{ path: '/opt' }] });
 
         expect(launch).toEqual({
             problem: 'The folder /opt cannot be mounted into the container, since it would hide the installation'
                      + ' /opt/evoal of the image. Remove it from the workspace or from evoal.search-path.folders.',
             canRetry: false
         });
+    });
+
+    test('a folder of a property of the task that cannot be mounted names the property', async () => {
+        const docker = new FakeDocker();
+        const isFolder = (path: string): Promise<boolean> => Promise.resolve(path === '/' || FOLDERS.includes(path));
+        const installation = installationOf(docker, { isFolder });
+        const folders = [{ path: '/', source: 'the property targetPoints of the task' }];
+
+        const launch = await installation.runLaunch({ ...RUN, folders });
+
+        expect(launch).toEqual({
+            problem: 'The folder / of the property targetPoints of the task cannot be mounted into the container, since'
+                     + ' it would hide the installation /opt/evoal of the image. Change the property targetPoints of'
+                     + ' the task.',
+            canRetry: false
+        });
+    });
+
+    test('the launcher is looked for once in the container of the window, also for several runs', async () => {
+        const docker = new FakeDocker();
+        const installation = installationOf(docker);
+
+        await installation.problemForRuns();
+        await installation.launcherDescription();
+        await installation.runLaunch(RUN);
+        await installation.runLaunch(RUN);
+
+        expect(docker.callsOf('exec', 'c0ffee', 'test', '-x')).toHaveLength(1);
+    });
+
+    test('the identity of the launcher is the image with its id', async () => {
+        const docker = new FakeDocker();
+        const installation = installationOf(docker);
+
+        await installation.problemForRuns();
+        const identity = await installation.launcherIdentity();
+
+        expect(identity).toBe(`${REFERENCE} (nightly, 84f2860) ${IMAGE_ID}`);
     });
 
     test('an entry of a jar is read in the container, with the characters of patterns in brackets', async () => {
