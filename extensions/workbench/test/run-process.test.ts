@@ -54,7 +54,7 @@ afterAll(() => rmSync(root, { recursive: true, force: true }));
 function commandOf(file: string, home: string = 'my evoal'): RunCommand {
     const workspace = join(root, 'my workspace');
     const builder = new ScriptBuilder(EXTENSION, {
-        home: join(root, home),
+        installation: { kind: 'local', home: join(root, home) },
         searchPath: [workspace],
         startFolder: workspace
     });

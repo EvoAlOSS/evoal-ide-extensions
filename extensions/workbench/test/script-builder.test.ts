@@ -29,7 +29,7 @@ const COMMON = ['-Bcore:logging=ERROR', searchPath('/ws/one')];
  */
 function builderOf(settings: Partial<RunSettings> = {}, surrogate: SurrogateFiles = {}): ScriptBuilder {
     return new ScriptBuilder(EXTENSION, {
-        home: HOME,
+        installation: { kind: 'local', home: HOME },
         searchPath: ['/ws/one'],
         startFolder: '/ws/one',
         logging: 'ERROR',

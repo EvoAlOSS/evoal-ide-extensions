@@ -1,12 +1,23 @@
 /**
  * Tests the built extensions EvoAl Languages and EvoAl Workbench together in VS Code: creates a
- *   workspace of two folders and an installation of EvoAl with one small jar in a temporary folder,
+ *   workspace of two folders, an installation of EvoAl with one small jar and a language server, and an
+ *   installation without a language server, one whose server does not start and a folder that is no
+ *   installation in a temporary folder,
  *   downloads VS Code into `.vscode-test/` if it is not there, and runs `suite.ts` in it.
  *
  * Usage: node test/vscode/run.ts   (at the root, after `npm run build`, needs a screen, e.g. the one of
  *   `xvfb-run`)
  */
-import { createWriteStream, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import {
+    chmodSync,
+    copyFileSync,
+    createWriteStream,
+    mkdirSync,
+    mkdtempSync,
+    realpathSync,
+    rmSync,
+    writeFileSync
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { pipeline } from 'node:stream/promises';
@@ -45,6 +56,15 @@ const WRONG = `module 'wrong' {
 const PATHS_ENV = 'java() { cat *.dl > "$EVOAL_HOME/read.txt" 2> /dev/null;'
                   + ' printf "%s\\n" "$PWD" "$@" > "$EVOAL_HOME/run.txt"; }\n';
 
+/**
+ * The Node.js of the installation: a script that notes each start of the language server and runs it
+ *   with the Node.js of the tests. `exec` keeps Node's ipc channel to the language client.
+ */
+const NODE_SCRIPT = `#!/bin/sh
+echo "$@" >> "$(dirname "$0")/../../server-started.txt"
+exec "${process.execPath}" "$@"
+`;
+
 const repository = resolve(import.meta.dirname, '../..');
 const extensions = ['extensions/languages', 'extensions/workbench'].map(folder => join(repository, folder));
 const root = realpathSync(mkdtempSync(join(tmpdir(), 'evoal-')));
@@ -57,11 +77,25 @@ try {
     write('two/.vscode/settings.json', JSON.stringify({ 'evoal.search-path.main-file-directory': true }));
     write('three/wrong.dl', WRONG);
     write('home/bin/paths.env', PATHS_ENV);
+    write('home/node/bin/node', NODE_SCRIPT);
+    chmodSync(join(root, 'home/node/bin/node'), 0o755);
+    mkdirSync(join(root, 'home/language-server'));
+    const bundledServer = join(repository, 'extensions/languages/out/language/main.cjs');
+    copyFileSync(bundledServer, join(root, 'home/language-server/main.cjs'));
+    write('no server/bin/paths.env', PATHS_ENV);
+    // an installation whose Node.js gives its version but does not start the server
+    write('broken node/bin/paths.env', PATHS_ENV);
+    write('broken node/node/bin/node', '#!/bin/sh\n[ "$1" = --version ] && echo v26.15.0\n');
+    mkdirSync(join(root, 'not evoal'));
+    chmodSync(join(root, 'broken node/node/bin/node'), 0o755);
+    mkdirSync(join(root, 'broken node/language-server'));
+    copyFileSync(bundledServer, join(root, 'broken node/language-server/main.cjs'));
     write('test.code-workspace', JSON.stringify({
         folders: [{ path: 'one' }, { path: 'two' }],
         settings: { 'evoal.home': join(root, 'home') }
     }));
     await writeJar('home/modules/shapes.jar', 'de/x/shapes.dl', SHAPES);
+    await writeJar('no server/modules/shapes.jar', 'de/x/shapes.dl', SHAPES);
 
     const suite = join(root, 'suite.cjs');
     await build({

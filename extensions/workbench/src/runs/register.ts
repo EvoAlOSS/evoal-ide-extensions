@@ -8,9 +8,9 @@ import * as vscode from 'vscode';
 
 import { LANGUAGE_IDS } from '@evoal/languages-api';
 
+import { installationKindProblemOf } from '../languages-api.js';
 import type { Services } from '../services.js';
 import { dataFilesIn } from './data-files.js';
-import { installationProblemOf } from './installation.js';
 import { startRun } from './run-process.js';
 import { runs, ScriptBuilder, wrongFileMessageOf, type RunCommandId } from './script-builder.js';
 
@@ -94,7 +94,8 @@ async function runFile(context: vscode.ExtensionContext,
         return;
     }
 
-    const installationProblem = installationProblemOf(runSettings.home);
+    const installationProblem = installationKindProblemOf(runSettings.installation)
+                                ?? await services.languages.installationProblemOf(runSettings.installation);
     if(installationProblem !== undefined) {
         void vscode.window.showErrorMessage(installationProblem);
         return;

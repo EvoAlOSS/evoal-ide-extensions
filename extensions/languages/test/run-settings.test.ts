@@ -53,7 +53,7 @@ describe('given evoal.home', () => {
         // then
         const home = homedir();
         const expected = join(home, 'bin/evoal');
-        expect(settings.home).toBe(expected);
+        expect(settings.installation).toEqual({ kind: 'local', home: expected });
     });
 });
 
@@ -63,7 +63,11 @@ describe('given the settings of the search path', () => {
         const settings = settingsOf();
 
         // then
-        expect(settings).toEqual({ home: HOME, searchPath: ['/ws/two'], startFolder: '/ws/two' });
+        expect(settings).toEqual({
+            installation: { kind: 'local', home: HOME },
+            searchPath: ['/ws/two'],
+            startFolder: '/ws/two'
+        });
     });
 
     test('a run starts in the folder of the file if main-file-directory is on', () => {

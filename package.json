@@ -3,6 +3,7 @@
     "private": true,
     "type": "module",
     "workspaces": [
+        "packages/installation",
         "packages/languages-api",
         "packages/run-views",
         "extensions/languages",

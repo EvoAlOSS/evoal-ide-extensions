@@ -30,15 +30,30 @@ export interface ApiVersion {
 }
 
 /** The version of the API in this package. */
-export const LANGUAGES_API_VERSION: ApiVersion = { major: 1, minor: 0 };
+export const LANGUAGES_API_VERSION: ApiVersion = { major: 1, minor: 1 };
+
+/**
+ * The installation of EvoAl that runs a file. A user of the API answers a `kind` that it does not know
+ *   with a message, so that a new kind of installation is an addition.
+ */
+export type RunInstallation = LocalRunInstallation;
+
+/**
+ * An installation in a folder on the disk.
+ */
+export interface LocalRunInstallation {
+    readonly kind: 'local';
+    /** The folder of the installation, `evoal.home` with a leading `~` resolved. */
+    readonly home: string;
+}
 
 /**
  * The installation and the search path of a run of a file, as the editor resolves them.
  */
 export interface RunSettings {
-    /** The folder of the EvoAl installation, `evoal.home` with a leading `~` resolved. */
-    readonly home: string;
-    /** The folders in which EvoAl searches imported files, in their order, before the jars of `home`. */
+    /** The installation that runs the file. */
+    readonly installation: RunInstallation;
+    /** The folders in which EvoAl searches imported files, in their order, before the jars of the installation. */
     readonly searchPath: readonly string[];
     /** The folder in which EvoAl starts, which it searches first. */
     readonly startFolder: string;
@@ -60,4 +75,13 @@ export interface EvoalLanguagesApi {
      * @returns The run settings of the file with the settings that it has now, or why it has none.
      */
     runSettingsOf(file: Uri): RunSettings | RunSettingsProblem;
+
+    /**
+     * Checks an installation before a run, so that the run and the check use the same one. Since 1.1.
+     *
+     * @param installation The installation of the run settings of the file that runs.
+     * @returns What keeps a run with the installation from starting, as a message for the user, or
+     *   `undefined` if a run can start.
+     */
+    installationProblemOf(installation: RunInstallation): Promise<string | undefined>;
 }

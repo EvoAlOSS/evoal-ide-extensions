@@ -22,10 +22,10 @@ stages:
 before_script:
   - node -v
 
-# For both extensions and the packages: the versions and the change files, the type check and ESLint, also the rule
-#   that @evoal/run-views imports neither Node nor VS Code, the build with the browser bundle of @evoal/run-views, the
-#   tests without VS Code and the test of both extensions in VS Code 1.116, the oldest supported version, which
-#   test/vscode/run.ts downloads. VS Code needs the libraries and a screen, which xvfb provides.
+# For both extensions and the packages: the versions and the change files, the type check and ESLint, also the rules
+#   that @evoal/run-views imports neither Node nor VS Code and @evoal/installation no VS Code, the build with the
+#   browser bundle of @evoal/run-views, the tests without VS Code and the test of both extensions in VS Code 1.116,
+#   the oldest supported version, which test/vscode/run.ts downloads. VS Code needs the libraries and a screen, which xvfb provides.
 test-extension:
   stage: test
   script:

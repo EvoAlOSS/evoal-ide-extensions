@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 
 import type { ApiVersion } from '@evoal/languages-api';
 
-import { languagesApiOf, type ExtensionVersions } from '../src/languages-api.ts';
+import { installationKindProblemOf, languagesApiOf, type ExtensionVersions } from '../src/languages-api.ts';
 
 /** The version of the API that the Workbench of the tests was built with. */
 const NEEDED: ApiVersion = { major: 2, minor: 1 };
@@ -64,5 +64,30 @@ describe('given the API of EvoAl Languages', () => {
         expect(api).toEqual({
             problem: 'EvoAl Workbench needs the extension EvoAl Languages. Install it, then reload the window.'
         });
+    });
+});
+
+describe('given the installation of a run', () => {
+    test('a local installation is known', () => {
+        // given
+        const installation = { kind: 'local', home: '/opt/evoal' };
+
+        // when
+        const problem = installationKindProblemOf(installation);
+
+        // then
+        expect(problem).toBeUndefined();
+    });
+
+    test('an installation of an unknown kind asks to update the Workbench', () => {
+        // given
+        const installation = { kind: 'docker' };
+
+        // when
+        const problem = installationKindProblemOf(installation);
+
+        // then
+        expect(problem).toBe("EvoAl Languages names an installation of the kind 'docker', with which this version of"
+                             + ' EvoAl Workbench cannot run. Update EvoAl Workbench.');
     });
 });

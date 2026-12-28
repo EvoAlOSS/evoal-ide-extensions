@@ -9,6 +9,9 @@ export interface ExtensionVersions {
     readonly workbench: string;
 }
 
+/** The kinds of installation that this version of the Workbench runs with. */
+const KNOWN_INSTALLATION_KINDS: readonly string[] = ['local'];
+
 /** Why the Workbench cannot use the API of EvoAl Languages. */
 export interface ApiProblem {
     readonly problem: string;
@@ -63,4 +66,20 @@ function versionOf(value: unknown): ApiVersion | undefined {
                       && typeof version.minor === 'number';
 
     return isVersion ? { major: version.major as number, minor: version.minor as number } : undefined;
+}
+
+/**
+ * A newer EvoAl Languages may name a kind of installation that this Workbench does not know, e.g. the
+ *   Docker image.
+ *
+ * @param installation The installation of a run, as EvoAl Languages gives it.
+ * @returns Why the Workbench cannot run with the installation, or `undefined` if it knows its kind.
+ */
+export function installationKindProblemOf(installation: { readonly kind: string }): string | undefined {
+    if(KNOWN_INSTALLATION_KINDS.includes(installation.kind)) {
+        return undefined;
+    }
+
+    return `EvoAl Languages names an installation of the kind '${installation.kind}', with which this version of`
+           + ' EvoAl Workbench cannot run. Update EvoAl Workbench.';
 }

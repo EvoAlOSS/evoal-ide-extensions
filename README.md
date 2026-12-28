@@ -7,7 +7,7 @@ The VS Code extensions for EvoAl:
 | [EvoAl Languages](https://marketplace.visualstudio.com/items?itemName=evoal.evoal-languages) | `extensions/languages` | The editor for EvoAl's languages (`.dl`, `.ddl`, `.ol`, `.mll` and `.generator`) with checks, completion and go to definition, and the settings of the installation and the search path. |
 | [EvoAl Workbench](https://marketplace.visualstudio.com/items?itemName=evoal.evoal-workbench) | `extensions/workbench` | The commands that run these files. It depends on EvoAl Languages, which it gets the installation and the search path from. |
 
-Two packages belong to them: `packages/languages-api`, the API that EvoAl Languages gives the Workbench, and `packages/run-views`, the views of the results of a run, which run in the browser and so import neither Node nor VS Code. Both are private. The extensions bundle `packages/languages-api`, and `packages/run-views` is empty until the views move there.
+Three packages belong to them: `packages/languages-api`, the API that EvoAl Languages gives the Workbench, `packages/installation`, the installations of EvoAl with their checks and how their language server starts, which runs in Node and so imports no VS Code, and `packages/run-views`, the views of the results of a run, which run in the browser and so import neither Node nor VS Code. All three are private. Both extensions bundle `packages/languages-api`, EvoAl Languages also `packages/installation`, and `packages/run-views` is empty until the views move there.
 
 The development takes place in [EvoAl's GitLab](https://gitlab.informatik.uni-bremen.de/evoal/source/evoal-ide-extensions) at the University of Bremen. The [repository on GitHub](https://github.com/EvoAlOSS/evoal-ide-extensions) is a mirror, where users [report problems](https://github.com/EvoAlOSS/evoal-ide-extensions/issues).
 
@@ -46,18 +46,18 @@ Open the repository in VS Code and press `F5` to open a window with both extensi
 |---|---|
 | `npm run build` | Checks the types, copies the TextMate grammars and bundles the extensions, the language server and `@evoal/run-views`, the last one for the browser, so that it fails if the package imports Node. |
 | `npm run lint` | Checks the types and runs ESLint in all workspaces and the release scripts. CI runs it, too. |
-| `npm test` | Tests the run settings of EvoAl Languages, the check of its API in the Workbench, the command lines of the runs, the run script, the check of the installation, the list of data files and the release scripts, without VS Code. |
+| `npm test` | Tests the installations of `packages/installation`, the run settings and the choice of the language server of EvoAl Languages, the check of its API in the Workbench, the command lines of the runs, the run script, the list of data files and the release scripts, without VS Code. |
 | `npm run test:vscode` | Tests both built extensions together in VS Code 1.116, which it downloads into `.vscode-test`. Without a screen, use `xvfb-run -a npm run test:vscode`. |
 | `npx changeset` | Asks for the text of a change and writes a change file, see [Versions and releases](#versions-and-releases). |
 | `npm run package -w extensions/languages -w extensions/workbench -- --pre-release` | Builds the packages `evoal-languages-<version>.vsix` and `evoal-workbench-<version>.vsix`. CI sets another version for its packages. |
 
 ### The API of EvoAl Languages
 
-`activate` of EvoAl Languages returns the API of `packages/languages-api`: its version and `runSettingsOf(file)`, the installation, the search path and the folder in which a run of the file starts, as the editor resolves them. The Workbench checks the version before it registers its commands. An addition to the API raises `minor`, a removal or a change raises `major` and sets `minor` to 0. The Workbench needs the same `major` and at least the `minor` that it was built with, otherwise its commands only say which extension to update.
+`activate` of EvoAl Languages returns the API of `packages/languages-api`: its version, `runSettingsOf(file)`, the installation, the search path and the folder in which a run of the file starts, as the editor resolves them, and `installationProblemOf(installation)`, what keeps a run with the installation of these run settings from starting. The installation has a `kind`, `local` with its folder for now, and the Workbench answers a kind it does not know with a message, so that a new kind is an addition. The Workbench checks the version before it registers its commands. An addition to the API raises `minor`, a removal or a change raises `major` and sets `minor` to 0. Version 1.1 is an exception: it replaced `home` of the run settings with `installation`, since the API had no other users than the Workbench of the same version. The Workbench needs the same `major` and at least the `minor` that it was built with, otherwise its commands only say which extension to update.
 
 ### Languages
 
-The grammars, the checks and the language server come from the npm packages `@evoal/language` and `@evoal/language-node` of [evoal-core](https://gitlab.informatik.uni-bremen.de/evoal/source/evoal-core) (`src/languages-ts`), which are in core's public npm registry. A change of a language is made there. After each change of the packages, update EvoAl Languages:
+The editor uses the language server of the installation in `evoal.home`, and the one of EvoAl Languages if the installation has none that starts. The grammars, the checks and the bundled language server come from the npm packages `@evoal/language` and `@evoal/language-node` of [evoal-core](https://gitlab.informatik.uni-bremen.de/evoal/source/evoal-core) (`src/languages-ts`), which are in core's public npm registry. A change of a language is made there. After each change of the packages, update EvoAl Languages:
 
 ```bash
 npm install --save-exact -w extensions/languages @evoal/language@<version> @evoal/language-node@<version>

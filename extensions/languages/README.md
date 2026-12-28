@@ -27,18 +27,27 @@ The [documentation](https://evoal.de/docs/user/dsl/overview/) describes the lang
 3. Open a folder with EvoAl files. If the imported files are next to the importing ones in a subfolder, as in EvoAl's examples, turn on `evoal.search-path.main-file-directory`.
 4. To run a `.ol`, `.mll` or `.generator` file, install EvoAl Workbench and click "Run" in the status bar.
 
+## The Language Server
+
+The editor uses the language server of the installation in `evoal.home` and starts it with the Node.js of the installation (`language-server/main.cjs` and `node/bin/node`), so that it checks files as the runs of this installation do. The output channel `evoal-language` names the server and its version.
+
+The extension also brings its own language server. It uses it if `evoal.home` is not set, names no installation, or names one without a language server or Node.js, for example EvoAl 2026.4.0 or a local build of evoal-core without `ci/create-release.sh --with-node`. It also uses it if the server of the installation does not start, for example because the installation is for another system or, on Linux, `libatomic1` is missing. A message says why once per installation and reason, with a button that opens the setting. Files are then checked with the languages of this extension, which may differ from those of your installation.
+
+A change of `evoal.home` starts the server of the new installation. A new or replaced installation in the same folder is used after a reload of the window. On Windows, the server keeps the installation from being replaced or deleted while it runs.
+
 Until version 0.9.56, this extension had the run commands itself. They are in EvoAl Workbench now, and a message says so once if it is not installed.
 
 ## Known Limits
 
-- The extension needs a trusted workspace, since it reads `evoal.home` and the search path from the settings of the workspace.
+- The extension needs a trusted workspace, since it starts the language server of the installation in `evoal.home` and reads the search path from the settings of the workspace.
 - It reads the files from the disk, so it does not work in VS Code for the web.
+- If the language server of the installation stops after it has started, the extension starts it again a few times and then gives up. The editor then checks no files until the window is reloaded or `evoal.home` changes.
 
 ## Settings
 
 | Setting | Default | Meaning |
 |---|---|---|
-| `evoal.home` | `~/bin/evoal` | The folder of the EvoAl installation, as an absolute path or one that starts with `~`, your home folder. The jars in it hold EvoAl's modules. |
+| `evoal.home` | `~/bin/evoal` | The folder of the EvoAl installation, as an absolute path or one that starts with `~`, your home folder. The jars in it hold EvoAl's modules, and the editor uses its language server. |
 | `evoal.search-path.folders` | none | More folders in which imported files are searched. A relative folder belongs to the workspace folder, and a leading `~` is your home folder. |
 | `evoal.search-path.ignore-root` | off | The workspace folder is not searched. The README of EvoAl Workbench says how runs differ. |
 | `evoal.search-path.main-file-directory` | off | The folder of the importing file is searched first, and a run of EvoAl Workbench starts in it. |

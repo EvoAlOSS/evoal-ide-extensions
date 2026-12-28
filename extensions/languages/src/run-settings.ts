@@ -21,18 +21,30 @@ const HOME_NOT_SET = 'evoal.home is not set. Set it to the folder of the EvoAl i
 export function runSettingsOf(values: readonly unknown[],
                               workspaceFolders: readonly string[],
                               filePath: string): RunSettings | RunSettingsProblem {
-    const problems: string[] = [];
-    const settings = searchPathSettingsOf(values, problem => problems.push(problem));
-    if(settings.home === undefined) {
-        return { problem: problems[0] ?? HOME_NOT_SET };
+    const home = homeOf(values);
+    if('problem' in home) {
+        return home;
     }
 
+    const settings = searchPathSettingsOf(values);
     const file = URI.file(filePath);
     const folders = [...workspaceFolders];
     const searchPath = searchPathOf({ ...settings, workspaceFolders: folders }, file);
     const startFolder = startFolderOf(settings.mainFileDirectory, folders, filePath);
 
-    return { home: settings.home, searchPath, startFolder };
+    return { installation: { kind: 'local', home: home.home }, searchPath, startFolder };
+}
+
+/**
+ * @param values The values of the settings `SETTINGS` of `@evoal/language-node`, in their order.
+ * @returns The folder of the installation in `evoal.home` with a leading `~` resolved, or the first
+ *   problem of the settings if it names none.
+ */
+export function homeOf(values: readonly unknown[]): { readonly home: string } | RunSettingsProblem {
+    const problems: string[] = [];
+    const { home } = searchPathSettingsOf(values, problem => problems.push(problem));
+
+    return home === undefined ? { problem: problems[0] ?? HOME_NOT_SET } : { home };
 }
 
 /**

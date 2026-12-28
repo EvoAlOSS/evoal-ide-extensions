@@ -213,7 +213,7 @@ export class ScriptBuilder {
      *   `EVOAL_DEBUG` only with `evoal.debug`.
      */
     private environment(): NodeJS.ProcessEnv {
-        const environment: NodeJS.ProcessEnv = { ...process.env, EVOAL_HOME: this.settings.home };
+        const environment: NodeJS.ProcessEnv = { ...process.env, EVOAL_HOME: this.settings.installation.home };
         // the run script starts the debugger if the variable exists
         delete environment.EVOAL_DEBUG;
 

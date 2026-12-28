@@ -48,7 +48,7 @@ EvoAl always searches imported files first in the folder in which it starts. Wit
 - With `evoal.search-path.ignore-root`, a run still searches the workspace folder.
 - If no workspace folder contains a file, a run finds the files next to it, but the editor reports them as missing.
 
-A run first saves the changed EvoAl files, also the imported ones. If a file cannot be saved, the run does not start. A run does not start either if `evoal.home` is no EvoAl installation, that is a folder without `bin/paths.env`. The message names the folder.
+A run first saves the changed EvoAl files, also the imported ones. If a file cannot be saved, the run does not start. A run does not start either if `evoal.home` is no EvoAl installation, that is a folder without `bin/paths.env`. EvoAl Languages checks this, and the message names the folder.
 
 The output channel "EvoAl Output" shows the command, the output while EvoAl works, and the exit code at the end. The settings are read when a run starts.
 

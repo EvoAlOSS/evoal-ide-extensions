@@ -43,6 +43,7 @@
         "vscode-languageclient": "~12.0.0"
     },
     "devDependencies": {
+        "@evoal/installation": "*",
         "@evoal/languages-api": "*"
     },
     "engines": {
@@ -52,7 +53,7 @@
     "capabilities": {
         "untrustedWorkspaces": {
             "supported": false,
-            "description": "The editor reads evoal.home and the search path from the settings of the workspace."
+            "description": "The editor starts the language server of the installation in evoal.home and reads the search path from the settings of the workspace."
         },
         "virtualWorkspaces": {
             "supported": false,
@@ -119,7 +120,7 @@
                 "evoal.home": {
                     "type": "string",
                     "default": "~/bin/evoal",
-                    "markdownDescription": "The folder of the EvoAl installation, version 2027.4.0 or later. Give an absolute path or one that starts with `~`, your home folder."
+                    "markdownDescription": "The folder of the EvoAl installation, version 2027.4.0 or later. Give an absolute path or one that starts with `~`, your home folder. The editor uses the language server of the installation, so that it checks files as the runs do, and its own one if the installation has none."
                 },
                 "evoal.search-path.folders": {
                     "type": "array",

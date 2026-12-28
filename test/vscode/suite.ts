@@ -2,7 +2,8 @@
  * The tests that run in VS Code with the workspace of `run.ts`.
  */
 import * as assert from 'node:assert/strict';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { setTimeout } from 'node:timers/promises';
 
@@ -36,6 +37,14 @@ const tests: Record<string, () => Promise<void>> = {
 
         assert.match(messages[0], /'spiral'/);
         assert.deepEqual(vscode.languages.getDiagnostics(fileOf('one', 'circle.dl')), []);
+    },
+
+    async 'the editor uses the language server of the installation with its Node.js'() {
+        const home = vscode.workspace.getConfiguration('evoal').get<string>('home', '');
+
+        const starts = await readFile(join(home, 'server-started.txt'), 'utf-8');
+
+        assert.match(starts, /language-server\/main\.cjs --node-ipc/);
     },
 
     async 'go to definition opens a file in a jar'() {
@@ -122,6 +131,53 @@ const tests: Record<string, () => Promise<void>> = {
         const messages = await messagesOf(vscode.Uri.joinPath(folder, 'wrong.dl'));
 
         assert.match(messages[0], /'spiral'/);
+    },
+
+    async 'an installation without a language server gets the bundled one, and another evoal.home a new server'() {
+        const config = vscode.workspace.getConfiguration('evoal');
+        const home = config.get<string>('home', '');
+        const startsFile = join(home, 'server-started.txt');
+        rmSync(startsFile);
+
+        await config.update('home', join(home, '../no server'), vscode.ConfigurationTarget.Workspace);
+        // only the server that runs now can check a new file
+        await setTimeout(SETTLE_TIME);
+        const messagesOfBundledServer = await messagesOf(await newWrongFile('bundled.dl'));
+        const startedInstallationServer = existsSync(startsFile);
+        await config.update('home', home, vscode.ConfigurationTarget.Workspace);
+        await setTimeout(SETTLE_TIME);
+        await messagesOf(await newWrongFile('installation.dl'));
+
+        assert.match(messagesOfBundledServer[0], /'spiral'/);
+        assert.ok(!startedInstallationServer);
+        assert.ok(existsSync(startsFile));
+    },
+
+    async 'a run does not start with a folder that is no installation'() {
+        const config = vscode.workspace.getConfiguration('evoal');
+        const home = config.get<string>('home', '');
+        writeFileSync(join(home, 'run.txt'), 'no run');
+
+        await config.update('home', join(home, '../not evoal'), vscode.ConfigurationTarget.Workspace);
+        await vscode.commands.executeCommand('evoal.runAlg', fileOf('one', 'search.ol'));
+        await config.update('home', home, vscode.ConfigurationTarget.Workspace);
+        await setTimeout(SETTLE_TIME);
+
+        assert.equal(readFileSync(join(home, 'run.txt'), 'utf-8'), 'no run');
+    },
+
+    async 'a language server of the installation that does not start is replaced by the bundled one'() {
+        const config = vscode.workspace.getConfiguration('evoal');
+        const home = config.get<string>('home', '');
+
+        await config.update('home', join(home, '../broken node'), vscode.ConfigurationTarget.Workspace);
+        // the start of the installation's server fails, and only the bundled one can check a new file
+        await setTimeout(SETTLE_TIME);
+        const messages = await messagesOf(await newWrongFile('fallback.dl'));
+        await config.update('home', home, vscode.ConfigurationTarget.Workspace);
+        await setTimeout(SETTLE_TIME);
+
+        assert.match(messages[0], /'spiral'/);
     }
 };
 
@@ -149,6 +205,20 @@ function fileOf(folderName: string, path: string): vscode.Uri {
     assert.ok(folder);
 
     return vscode.Uri.joinPath(folder.uri, path);
+}
+
+/**
+ * Writes a file with a mistake into the workspace folder `one` and opens it.
+ *
+ * @returns The file.
+ */
+async function newWrongFile(name: string): Promise<vscode.Uri> {
+    const file = fileOf('one', name);
+    const wrong = readFileSync(fileOf('one', 'wrong.dl').fsPath, 'utf-8');
+    writeFileSync(file.fsPath, wrong.replace("module 'wrong'", `module '${name}'`));
+    await vscode.window.showTextDocument(file);
+
+    return file;
 }
 
 /**

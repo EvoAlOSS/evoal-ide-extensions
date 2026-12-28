@@ -23,6 +23,25 @@ function browserOnly(name, folder) {
     };
 }
 
+/**
+ * @param name The name of a package that runs in Node, outside the editor.
+ * @param folder The folder of the package.
+ * @returns The configuration that forbids the sources of the package to import VS Code, so that its
+ *   tests run without it.
+ */
+function nodeOnly(name, folder) {
+    const message = `${name} runs in Node outside the editor: it does not import VS Code.`;
+    return {
+        files: [`${folder}/src/**/*.ts`],
+        rules: {
+            'no-restricted-imports': ['error', {
+                paths: [{ name: 'vscode', message }],
+                patterns: [{ group: ['vscode/*'], message }]
+            }]
+        }
+    };
+}
+
 export default defineConfig(
     {
         // the files that the build writes, and the dashboard of the Workbench, which W8 replaces
@@ -43,5 +62,6 @@ export default defineConfig(
             '@typescript-eslint/no-floating-promises': ['error', { checkThenables: true }]
         }
     },
-    browserOnly('@evoal/run-views', 'packages/run-views')
+    browserOnly('@evoal/run-views', 'packages/run-views'),
+    nodeOnly('@evoal/installation', 'packages/installation')
 );

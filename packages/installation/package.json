@@ -1,0 +1,14 @@
+{
+    "name": "@evoal/installation",
+    "version": "0.0.0",
+    "private": true,
+    "description": "The installations of EvoAl that the extensions edit and run with: their checks and how their language server starts. It runs in Node and imports no VS Code. Both extensions bundle it.",
+    "type": "module",
+    "exports": {
+        ".": "./src/index.ts"
+    },
+    "scripts": {
+        "lint": "tsc -p tsconfig.json && eslint src test",
+        "test": "vitest run --dir test"
+    }
+}
