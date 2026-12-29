@@ -2,6 +2,7 @@
 **
 !assets/**
 !out/**/*.cjs
+!out/webview/**
 !out/licenses/**
 !LICENSE.md
 !README.md

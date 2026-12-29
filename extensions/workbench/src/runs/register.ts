@@ -43,7 +43,7 @@ export function register(context: vscode.ExtensionContext, services: Services): 
  * @returns What a run needs, from EvoAl Languages and VS Code.
  */
 function runServicesOf(services: Services): RunServices {
-    const { languages } = services;
+    const { languages, views } = services;
     return {
         runSettingsOf: file => {
             const uri = vscode.Uri.file(file);
@@ -55,7 +55,8 @@ function runServicesOf(services: Services): RunServices {
         createFolder: async path => {
             await mkdir(path, { recursive: true });
         },
-        freePort
+        freePort,
+        watchRun: run => views.watchRun(run)
     };
 }
 

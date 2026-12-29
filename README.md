@@ -5,9 +5,9 @@ The VS Code extensions for EvoAl:
 | Extension | Folder | Use |
 |---|---|---|
 | [EvoAl Languages](https://marketplace.visualstudio.com/items?itemName=evoal.evoal-languages) | `extensions/languages` | The editor for EvoAl's languages (`.dl`, `.ddl`, `.ol`, `.mll` and `.generator`) with checks, completion and go to definition, and the settings of the installation and the search path. |
-| [EvoAl Workbench](https://marketplace.visualstudio.com/items?itemName=evoal.evoal-workbench) | `extensions/workbench` | The commands that run these files. It depends on EvoAl Languages, which it gets the installation and the search path from. |
+| [EvoAl Workbench](https://marketplace.visualstudio.com/items?itemName=evoal.evoal-workbench) | `extensions/workbench` | The commands that run these files, and the views of the progress, the populations and the memory model of a run. It depends on EvoAl Languages, which it gets the installation and the search path from. |
 
-Three packages belong to them: `packages/languages-api`, the API that EvoAl Languages gives the Workbench, `packages/installation`, the installations of EvoAl with their checks and how their language server and their runs start, which runs in Node and so imports no VS Code, and `packages/run-views`, the views of the results of a run, which run in the browser and so import neither Node nor VS Code. All three are private. Both extensions bundle `packages/languages-api`, EvoAl Languages also `packages/installation`, and `packages/run-views` is empty until the views move there.
+Three packages belong to them: `packages/languages-api`, the API that EvoAl Languages gives the Workbench, `packages/installation`, the installations of EvoAl with their checks and how their language server and their runs start, which runs in Node and so imports no VS Code, and `packages/run-views`, the views of a run from its memory model, which run in the browser and so import neither Node nor VS Code. All three are private. Both extensions bundle `packages/languages-api`, EvoAl Languages also `packages/installation`, and EvoAl Workbench `packages/run-views`.
 
 The development takes place in [EvoAl's GitLab](https://gitlab.informatik.uni-bremen.de/evoal/source/evoal-ide-extensions) at the University of Bremen. The [repository on GitHub](https://github.com/EvoAlOSS/evoal-ide-extensions) is a mirror, where users [report problems](https://github.com/EvoAlOSS/evoal-ide-extensions/issues).
 
@@ -44,9 +44,9 @@ Open the repository in VS Code and press `F5` to open a window with both extensi
 
 | Command | Use |
 |---|---|
-| `npm run build` | Checks the types, copies the TextMate grammars and bundles the extensions, the language server and `@evoal/run-views`, the last one for the browser, so that it fails if the package imports Node. |
+| `npm run build` | Checks the types, copies the TextMate grammars and bundles the extensions, the language server, the script of the webview of a run and `@evoal/run-views`, the last two for the browser, so that they fail if they import Node. |
 | `npm run lint` | Checks the types and runs ESLint in all workspaces and the release scripts. CI runs it, too. |
-| `npm test` | Tests the installations of `packages/installation`, the run settings, the choice of the language server and the descriptions of the launchers of EvoAl Languages, the check of its API in the Workbench, the task type and the calls of the launcher, the order of the checks of a run, its process and the release scripts, without VS Code. |
+| `npm test` | Tests the installations of `packages/installation`, the provider and the view models of `packages/run-views` with memory models of core's references, the run settings, the choice of the language server and the descriptions of the launchers of EvoAl Languages, the check of its API in the Workbench, the task type and the calls of the launcher, the order of the checks of a run, its process, the watch of its memory model and the release scripts, without VS Code. |
 | `npm run describe -w extensions/workbench -- <folder of EvoAl>` | Writes what the launcher of an installation says about its options (`evoal run --describe`) into `extensions/workbench/launcher/describe.json`. |
 | `npm run generate -w extensions/workbench` | Writes the task type `evoal` into the `package.json` of the Workbench and the table of options into `src/runs/launcher-options.generated.ts`, from `describe.json` and `additions.json`. A test checks that both are current. |
 | `npm run test:vscode` | Tests both built extensions together in VS Code 1.116, which it downloads into `.vscode-test`. Without a screen, use `xvfb-run -a npm run test:vscode`. |
@@ -60,6 +60,12 @@ Open the repository in VS Code and press `F5` to open a window with both extensi
 ### Runs
 
 A run is a task of the type `evoal` (`extensions/workbench/src/runs/`). Its `CustomExecution` gets the task with its variables resolved, checks it in the order of `run-plan.ts`, which does not import `vscode`, and runs the launcher in a pseudoterminal, which stops the run, also its container, when the task ends. The properties of the task type are the options of `evoal run`: `launcher/describe.json` is the output of `evoal run --describe` of the release that the extension is built for, and `launcher/additions.json` adds what the launcher does not say, the names of the properties, the kinds of values, the levels of `logging` and the options that a task does not set. After a new release of core, run `npm run describe` and `npm run generate`. A run refuses a launcher of another major version of the contract, and a task that uses an option that the launcher of the installation does not have.
+
+### Views of a run
+
+`packages/run-views` has two entry points. `@evoal/run-views` is for the host of a view, the extension host of VS Code: the port `RunFolderAccess` (`list`, `read`, `watch`), through which it reads a run folder, the provider `DirectoryProvider`, which delivers a run file by file in its order and keeps only a summary of each iteration, the view models of the four tabs, which describe each chart as data (`ChartDescription`), the messages to and from the webview (`ToWebview`, `FromWebview`) and `RunViewHost`, which sends the webview only what its tab shows. `@evoal/run-views/webview` is for the webview: Lit with VSCode Elements and the parts of Apache ECharts that the charts need, with the canvas renderer and a theme from the CSS variables of VS Code. The types, the schemas and the names of the files of the memory model come from `@evoal/models/memory-model` of core.
+
+The Workbench implements the port with `vscode.workspace.fs` and file system watchers (`src/views/`), opens one webview panel per run folder or per `memory-model` folder of an evaluation, and bundles the script of the webview into `out/webview/main.js` (about 700 KB, mostly ECharts). The webview has a content security policy without remote resources, inline styles and `eval`, and its scripts need a nonce. The HTML tooltip of ECharts would break it, so the charts use the tooltip on the canvas. The webview reports violations of the policy and errors to the host, and the VS Code suite checks that a panel has none. The test fixtures in `packages/run-views/test/fixtures` are memory models of core's references and fit the schemas of `@evoal/models`, which a test checks.
 
 ### Installations
 

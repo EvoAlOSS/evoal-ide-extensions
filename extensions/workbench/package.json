@@ -2,7 +2,7 @@
     "name": "evoal-workbench",
     "version": "0.9.57",
     "displayName": "EvoAl Workbench",
-    "description": "Runs EvoAl from VS Code: searches, evaluations, trainings of surrogates and data generation, with their output. Needs EvoAl Languages and EvoAl 2027.4.0 or later.",
+    "description": "Runs EvoAl from VS Code: searches, evaluations, trainings of surrogates and data generation, with their output, and shows the progress, the populations and the memory model of a run live. Needs EvoAl Languages and EvoAl 2027.4.0 or later.",
     "categories": [
         "Data Science",
         "Machine Learning"
@@ -39,10 +39,11 @@
         "generate": "node launcher/generate.ts"
     },
     "dependencies": {
-        "simple-statistics": "^7.8.9"
+        "@evoal/models": "2027.4.0-dev.3617"
     },
     "devDependencies": {
-        "@evoal/languages-api": "*"
+        "@evoal/languages-api": "*",
+        "@evoal/run-views": "*"
     },
     "extensionDependencies": [
         "evoal.evoal-languages"
@@ -74,6 +75,11 @@
                 "category": "EvoAl",
                 "title": "Run Evaluations",
                 "icon": "$(run-all)"
+            },
+            {
+                "command": "evoal.openRun",
+                "category": "EvoAl",
+                "title": "Open Run"
             }
         ],
         "menus": {
@@ -85,6 +91,9 @@
                 {
                     "command": "evoal.runEval",
                     "when": "resourceScheme == file && (resourceExtname == .ol)"
+                },
+                {
+                    "command": "evoal.openRun"
                 }
             ],
             "editor/title/run": [
@@ -97,6 +106,13 @@
                     "command": "evoal.runEval",
                     "when": "resourceScheme == file && (resourceExtname == .ol)",
                     "group": "navigation@2"
+                }
+            ],
+            "explorer/context": [
+                {
+                    "command": "evoal.openRun",
+                    "when": "explorerResourceIsFolder && resourceFilename == memory-model",
+                    "group": "navigation@90"
                 }
             ]
         },
@@ -127,6 +143,11 @@
                     "default": 10,
                     "minimum": 1,
                     "description": "How often the command Run Evaluations repeats a search. A task in tasks.json sets runs itself."
+                },
+                "evoal.views.openOnRun": {
+                    "type": "boolean",
+                    "default": true,
+                    "description": "Opens the view of a run of an .ol file beside the editor when the run writes its memory model."
                 }
             }
         },
@@ -216,7 +237,8 @@
     "activationEvents": [
         "onLanguage:evoal-optimisation-language",
         "onLanguage:evoal-machine-learning-language",
-        "onLanguage:evoal-generator-language"
+        "onLanguage:evoal-generator-language",
+        "onWebviewPanel:evoal.runView"
     ],
     "repository": {
         "type": "git",

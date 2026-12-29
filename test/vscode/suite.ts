@@ -10,12 +10,16 @@ import { setTimeout } from 'node:timers/promises';
 import * as vscode from 'vscode';
 
 import { EXTENSION_IDS, LANGUAGES_API_VERSION } from '@evoal/languages-api';
+import type { RunViewSnapshot } from '@evoal/run-views';
 
 /** How long a test waits for the extension, in milliseconds. */
 const TIMEOUT = 60_000;
 
 /** How long the language server may take for the other files of a build, in milliseconds. */
 const SETTLE_TIME = 2_000;
+
+/** The name of an OL file with characters that URIs encode and that glob patterns use, as in `run.ts`. */
+const ODD_NAME = 'odd [1]{a,b} #2 50%';
 
 const tests: Record<string, () => Promise<void>> = {
     async 'the Workbench starts with the API of Languages, which it depends on'() {
@@ -187,6 +191,110 @@ const tests: Record<string, () => Promise<void>> = {
         });
 
         assert.ok(Date.now() - started < 30_000, 'The run did not stop.');
+    },
+
+    async '"Open Run" on a folder opens the panel of its run once, and a second call reveals it'() {
+        const results = fileOf('one', 'results');
+
+        await vscode.commands.executeCommand('evoal.openRun', results);
+        await vscode.commands.executeCommand('evoal.openRun', results);
+
+        const folder = fileOf('one', 'results/fixture/memory-model').toString();
+        const panels = await panelsState();
+        assert.deepEqual(panels.map(panel => panel.folder), [folder]);
+        await eventually(async () => (await panelOf(folder))?.iterations === 11);
+        assert.equal((await panelOf(folder))?.state, 'finished');
+    },
+
+    async 'the panel of a run renders under its content security policy without problems'() {
+        const folder = fileOf('one', 'results/fixture/memory-model').toString();
+
+        await eventually(async () => (await panelOf(folder))?.rendered.includes('progress') === true);
+        // the charts draw after the first update of the page
+        await setTimeout(SETTLE_TIME);
+
+        assert.deepEqual((await panelOf(folder))?.problems, []);
+        await vscode.commands.executeCommand('workbench.action.closeAllEditors');
+        await eventually(async () => (await panelsState()).length === 0);
+    },
+
+    async 'a run that writes its memory model opens its panel, which shows the run until it is finished'() {
+        const task = await taskNamed('search with a memory model');
+        const folder = fileOf('one', 'output/search/memory-model').toString();
+
+        await runTask(() => vscode.tasks.executeTask(task));
+
+        await eventually(async () => (await panelOf(folder))?.state === 'finished');
+        assert.equal((await panelOf(folder))?.iterations, 11);
+        await vscode.commands.executeCommand('workbench.action.closeAllEditors');
+        await eventually(async () => (await panelsState()).length === 0);
+    },
+
+    async 'a terminated run ends its panel as stopped'() {
+        const task = await taskNamed('long search with a memory model');
+        const folder = fileOf('one', 'output/search/memory-model').toString();
+
+        await runTask(async () => {
+            const execution = await vscode.tasks.executeTask(task);
+            await eventually(async () => (await panelOf(folder))?.state === 'running');
+            execution.terminate();
+        });
+
+        await eventually(async () => (await panelOf(folder))?.state === 'stopped');
+        await vscode.commands.executeCommand('workbench.action.closeAllEditors');
+        await eventually(async () => (await panelsState()).length === 0);
+    },
+
+    async 'a run of a file whose name has characters of URIs and globs opens one panel, named as the file'() {
+        const task = await taskNamed('search with an odd name');
+        const folder = fileOf('one', `output/${ODD_NAME}/memory-model`).toString();
+
+        await runTask(() => vscode.tasks.executeTask(task));
+        await eventually(async () => (await panelOf(folder))?.state === 'finished');
+        await vscode.commands.executeCommand('evoal.openRun', fileOf('one', `output/${ODD_NAME}`));
+
+        assert.deepEqual((await panelsState()).map(panel => panel.folder), [folder]);
+        assert.equal((await panelOf(folder))?.iterations, 11);
+        const labels = vscode.window.tabGroups.all.flatMap(group => group.tabs.map(tab => tab.label));
+        assert.ok(labels.includes(`Run ${ODD_NAME}`), labels.join(', '));
+        await vscode.commands.executeCommand('workbench.action.closeAllEditors');
+        await eventually(async () => (await panelsState()).length === 0);
+    },
+
+    async '"Open Run" on a folder of several runs opens only the picked ones, and none when cancelled'() {
+        const output = fileOf('one', 'output');
+        const odd = fileOf('one', `output/${ODD_NAME}/memory-model`).toString();
+
+        // the quick pick lists the runs in the order of their folders, the odd name first
+        const cancelled = vscode.commands.executeCommand('evoal.openRun', output);
+        await setTimeout(SETTLE_TIME);
+        await vscode.commands.executeCommand('workbench.action.closeQuickOpen');
+        await cancelled;
+        const afterCancel = await panelsState();
+        const picked = vscode.commands.executeCommand('evoal.openRun', output);
+        await setTimeout(SETTLE_TIME);
+        // a list with checkboxes focuses no item by itself
+        await vscode.commands.executeCommand('quickInput.first');
+        await vscode.commands.executeCommand('workbench.action.quickPickManyToggle');
+        await vscode.commands.executeCommand('workbench.action.acceptSelectedQuickOpenItem');
+        await picked;
+
+        assert.deepEqual(afterCancel, []);
+        assert.deepEqual((await panelsState()).map(panel => panel.folder), [odd]);
+        await vscode.commands.executeCommand('workbench.action.closeAllEditors');
+        await eventually(async () => (await panelsState()).length === 0);
+    },
+
+    async '"Open Run" reads a run below folders whose names have such characters'() {
+        const folder = fileOf('one', `odd results/${ODD_NAME}/memory-model`).toString();
+
+        await vscode.commands.executeCommand('evoal.openRun', fileOf('one', 'odd results'));
+
+        await eventually(async () => (await panelOf(folder))?.state === 'finished');
+        assert.equal((await panelOf(folder))?.iterations, 11);
+        assert.deepEqual((await panelOf(folder))?.problems, []);
+        await vscode.commands.executeCommand('workbench.action.closeAllEditors');
+        await eventually(async () => (await panelsState()).length === 0);
     },
 
     async 'a new workspace folder is checked'() {
@@ -467,11 +575,26 @@ async function taskNamed(label: string): Promise<vscode.Task> {
 }
 
 /**
+ * @returns The state of the panels of the runs, from the command of the Workbench for the tests.
+ */
+async function panelsState(): Promise<RunViewSnapshot[]> {
+    return await vscode.commands.executeCommand<RunViewSnapshot[]>('evoal.views.panelsState');
+}
+
+/**
+ * @param folder The folder of a panel as a URI.
+ * @returns The state of its panel, if it is open.
+ */
+async function panelOf(folder: string): Promise<RunViewSnapshot | undefined> {
+    return (await panelsState()).find(panel => panel.folder === folder);
+}
+
+/**
  * Waits until the check holds, at most {@link TIMEOUT}.
  */
-async function eventually(check: () => boolean): Promise<void> {
+async function eventually(check: () => boolean | Promise<boolean>): Promise<void> {
     const end = Date.now() + TIMEOUT;
-    while(!check()) {
+    while(!await check()) {
         assert.ok(Date.now() < end, `The check does not hold after ${TIMEOUT} ms.`);
         await setTimeout(100);
     }
@@ -525,5 +648,5 @@ async function messagesOf(file: vscode.Uri): Promise<string[]> {
         await setTimeout(100);
     }
 
-    throw new Error(`${file} has no message after ${TIMEOUT} ms.`);
+    throw new Error(`${file.toString()} has no message after ${String(TIMEOUT)} ms.`);
 }

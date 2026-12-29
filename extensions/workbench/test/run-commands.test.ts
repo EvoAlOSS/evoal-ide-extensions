@@ -4,6 +4,7 @@ import { join, resolve } from 'node:path';
 import { describe, expect, test } from 'vitest';
 
 import { COMMANDS, missingCommandsOf } from '../src/runs/commands.ts';
+import { OPEN_RUN } from '../src/views/view-ids.ts';
 import {
     outsideWorkspaceMessageOf,
     RUN_COMMANDS,
@@ -40,7 +41,7 @@ function contributionsOf(): Contributions {
 const commandIds = Object.keys(RUN_COMMANDS) as RunCommandId[];
 
 describe('given the run commands and package.json', () => {
-    test('package.json contributes the commands that the Workbench registers, also without the API', () => {
+    test('package.json contributes the run commands, which work also without the API, and Open Run', () => {
         // given
         const contributions = contributionsOf();
 
@@ -48,7 +49,7 @@ describe('given the run commands and package.json', () => {
         const contributed = contributions.commands.map(command => command.command);
 
         // then
-        expect(contributed).toEqual(COMMANDS);
+        expect(contributed).toEqual([...COMMANDS, OPEN_RUN]);
     });
 
     test.each(commandIds)('the title of %s is the same', command => {
@@ -78,15 +79,15 @@ describe('given the run commands and package.json', () => {
 });
 
 describe('given the menus of package.json', () => {
-    test('the explorer offers no run command, since the run button of the editor runs its file', () => {
+    test('the explorer offers no run command, since the run button of the editor runs its file, only Open Run', () => {
         // given
         const contributions = contributionsOf();
 
         // when
-        const explorer = contributions.menus['explorer/context'];
+        const explorer = contributions.menus['explorer/context'].map(item => item.command);
 
         // then
-        expect(explorer).toBeUndefined();
+        expect(explorer).toEqual([OPEN_RUN]);
     });
 });
 

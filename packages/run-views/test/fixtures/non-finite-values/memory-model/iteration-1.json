@@ -1,0 +1,89 @@
+{
+  "formatVersion": "2027.4.0",
+  "number": 1,
+  "individuals": [
+    {
+      "id": 3,
+      "input": {
+        "x:0": 4.0,
+        "x:1": 1.0,
+        "x:2": 8.0
+      },
+      "output": {
+        "y:0": 1.5
+      },
+      "fitness": [
+        1.5
+      ],
+      "relationships": []
+    },
+    {
+      "id": 5,
+      "input": {
+        "x:0": 4.5,
+        "x:1": 1.0,
+        "x:2": "Infinity"
+      },
+      "output": {
+        "y:0": 0.5
+      },
+      "fitness": [
+        0.5
+      ],
+      "relationships": [
+        {
+          "kind": "mutation",
+          "targets": [
+            3
+          ]
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "input": {
+        "x:0": 1.5,
+        "x:1": 1.0,
+        "x:2": 3.0
+      },
+      "output": {
+        "y:0": "-Infinity"
+      },
+      "fitness": [
+        "-Infinity"
+      ],
+      "relationships": [
+        {
+          "kind": "recombination",
+          "targets": [
+            0,
+            1
+          ],
+          "partner": 7
+        }
+      ]
+    }
+  ],
+  "steps": [],
+  "ranks": [
+    {
+      "number": 0,
+      "members": [
+        5
+      ]
+    },
+    {
+      "number": 1,
+      "members": [
+        3,
+        6
+      ]
+    }
+  ],
+  "bestSoFar": 5,
+  "metrics": {
+    "evaluations.real": 7,
+    "evaluations.surrogate": 2,
+    "iteration.end": 1767225604000
+  }
+}

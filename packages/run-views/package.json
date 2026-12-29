@@ -2,13 +2,24 @@
     "name": "@evoal/run-views",
     "version": "0.0.0",
     "private": true,
-    "description": "The views of the results of EvoAl's runs, for VS Code and the web. It runs in the browser, so it imports neither Node nor VS Code. W8 fills it.",
+    "description": "The views of EvoAl's runs from their memory model, for VS Code and the web: the provider of the data of a run, the view models and the messages for the host (`.`), and the renderers with Lit, VSCode Elements and ECharts for the webview (`./webview`). It runs in the browser, so it imports neither Node nor VS Code.",
     "type": "module",
     "exports": {
-        ".": "./src/index.ts"
+        ".": "./src/index.ts",
+        "./webview": "./src/webview/index.ts"
     },
     "scripts": {
-        "lint": "tsc -p tsconfig.json && eslint src",
-        "build": "node bundle.mjs"
+        "lint": "tsc -p tsconfig.json && tsc -p test/tsconfig.json && eslint src test",
+        "build": "node bundle.mjs",
+        "test": "vitest run --dir test"
+    },
+    "dependencies": {
+        "@evoal/models": "2027.4.0-dev.3617",
+        "@vscode-elements/elements": "2.5.1",
+        "echarts": "6.1.0",
+        "lit": "3.3.3"
+    },
+    "devDependencies": {
+        "ajv": "~8.21.0"
     }
 }

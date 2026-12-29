@@ -1,6 +1,6 @@
 # EvoAl Workbench for Visual Studio Code
 
-[EvoAl](https://evoal.de) makes optimisation usable: you describe data, problem and algorithm in domain-specific languages, and EvoAl checks and runs evolutionary algorithms, surrogate models and data generation. This extension runs EvoAl from VS Code: a search, an evaluation, the training of a surrogate or a data generation, with the output while EvoAl works.
+[EvoAl](https://evoal.de) makes optimisation usable: you describe data, problem and algorithm in domain-specific languages, and EvoAl checks and runs evolutionary algorithms, surrogate models and data generation. This extension runs EvoAl from VS Code: a search, an evaluation, the training of a surrogate or a data generation, with the output while EvoAl works, and shows the progress, the populations and the memory model of a search while it runs.
 
 It needs [EvoAl Languages](https://marketplace.visualstudio.com/items?itemName=evoal.evoal-languages), the editor for EvoAl's languages, which VS Code installs along with it. EvoAl Languages has the settings of the installation and the search path, which the runs use.
 
@@ -73,11 +73,37 @@ With `debug`, or `evoal.debug` for the commands, a run waits for a Java debugger
 
 With the image, each run works in a container of its own, which Docker removes at its end. The folder in which the run starts, the search path, the folders of the file, of `targetPoints` and of `trainingData` and the output folder are mounted at their own paths, so the paths in the configuration and in the output are the ones on your computer, and the results belong to your user. The extension creates a missing output folder before the run, so that it is mounted. Paths in `jvm` and in `arguments` are not mounted.
 
+## Views of a Run
+
+A search writes its memory model if its OL file lists the writer `'memory-model'` once in the `document` list of the problem or the algorithm:
+
+```
+'memory-model' {}
+```
+
+A language server of EvoAl after 2027.4.0-dev.3617 adds it with the code action "Add the 'memory-model' writer", which the light bulb or "Refactor…" offers on the algorithm or on its problem in the editor.
+
+The writer puts the files into `<output>/<name of the OL file>/memory-model/`, and EvoAl Workbench shows them in a panel with four tabs while the run writes them:
+
+| Tab | Shows |
+|---|---|
+| Progress | Per component of the fitness, the population of each iteration as a band from the minimum to the maximum with the quartiles darker, its median, the best of the iteration and the best so far. A component whose goal minimises or maximises shows its objective in its own direction, every other one its fitness, and "Values" switches all of them to the minimised fitness. The x-axis is the iteration, an evaluation counter or the elapsed time. Below: the metrics of the iterations, the elapsed time and the duration of each iteration, the state of the run and its progress against the planned iterations and evaluations. |
+| Population | The members of an iteration in two chosen numeric dimensions of the input, the output and the fitness, coloured by their ranks. |
+| Correlation | The Pearson correlation and the covariance of the features of the search space with an interval or ratio scale (`cardinal` or `quotient`) in an iteration, if it has at least 3 members. |
+| Memory model | The ranks and the individuals of an iteration, and the input, the output, the fitness, the properties, the texts and the relationships of the chosen individual, with links to its parents and its partner, and the steps of the iteration if the writer has `'steps' := true`. |
+
+The population of an iteration is the members of its ranks. Values that are not finite are left out of the statistics, and the tab says how many. The slider of the Population, Correlation and Memory model tabs follows the newest iteration until you move it.
+
+When a run of an `.ol` file writes its memory model, its panel opens beside the editor, unless `evoal.views.openOnRun` is off, and shows how the run ended: finished, stopped, failed, or ended without the end of its memory model. If a run ends with exit code 0 without a memory model, its terminal says how to add the writer, also with the code action. An evaluation with "Run Evaluations" has one panel for its `memory-model` folder, with a choice of the repetition and the target, which follows the newest one until you choose one.
+
+"EvoAl: Open Run" in the command palette asks for a folder and opens the runs in it, e.g. an output folder or a `memory-model` folder of an earlier run. If the folder holds more than one run, a list with checkboxes asks which of them to open, by their folders relative to the chosen one, and an evaluation counts as one run there. The context menu of the explorer has it on `memory-model` folders. Such a run shows "No end recorded" until its memory model has its end. The panels open again after a reload of the window.
+
 ## Known Limits
 
 - Runs with an installation in a folder need `bash` and Java. Runs do not work in VS Code on Windows itself, with neither installation, nor in VS Code for the web. In WSL, they work.
 - The extension needs a trusted workspace, since it runs EvoAl with the files of the workspace.
-- The versions of EvoAl Workbench and EvoAl Languages have to fit. If they do not, the commands say which one to update.
+- The versions of EvoAl Workbench and EvoAl Languages have to fit. If they do not, the commands say which one to update. "Open Run" and the panels of the runs also work when the versions do not fit.
+- The views read the memory model of EvoAl 2027.4.0. A memory model of another format version is refused with a message.
 
 ## Settings
 
@@ -86,10 +112,11 @@ With the image, each run works in a container of its own, which Docker removes a
 | `evoal.logging` | `ERROR` | The logging level of a run of "Run" and "Run Evaluations". |
 | `evoal.debug` | off | A run of "Run" and "Run Evaluations" waits for a Java debugger on a free port, which the terminal names. |
 | `evoal.evaluations` | 10 | How often "Run Evaluations" repeats a search, from 1 on. |
+| `evoal.views.openOnRun` | on | The panel of a run of an `.ol` file opens beside the editor when the run writes its memory model. |
 
 The settings of the installation, `evoal.installation`, `evoal.home` and `evoal.docker.*`, and the settings `evoal.search-path.*` belong to EvoAl Languages, whose README describes them. The settings are read when a run starts.
 
-The extension starts when a file in the language mode of `.ol`, `.mll` or `.generator` files opens, when one of its commands runs, or when VS Code lists the tasks.
+The extension starts when a file in the language mode of `.ol`, `.mll` or `.generator` files opens, when one of its commands runs, when VS Code lists the tasks, or when it opens a panel of a run again after a reload.
 
 ## Questions and Problems
 

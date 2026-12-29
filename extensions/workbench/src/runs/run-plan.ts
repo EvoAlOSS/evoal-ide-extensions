@@ -10,6 +10,7 @@ import type {
 } from '@evoal/languages-api';
 
 import { installationKindProblemOf } from '../languages-api.js';
+import type { RunWatch, WatchedRun } from '../views/run-watch.js';
 import { launcherCallOf, launcherProblemOf, type TaskProblem } from './launcher-arguments.js';
 import { RUN_COMMANDS } from './run-commands.js';
 
@@ -34,6 +35,11 @@ export interface RunServices {
     createFolder(path: string): Promise<void>;
     /** A port on this machine that no process uses now. */
     freePort(): Promise<number>;
+    /**
+     * Watches the memory model of a run of an `.ol` file with an output folder, which starts once the
+     *   promise ended.
+     */
+    watchRun?(run: WatchedRun): Promise<RunWatch>;
 }
 
 /**
@@ -42,6 +48,10 @@ export interface RunServices {
 export interface PlannedRun {
     readonly launch: RunLaunch;
     readonly request: LauncherRequest;
+    /** The file that runs, with an absolute path. */
+    readonly file: string;
+    /** The output folder with an absolute path, if the task names one. */
+    readonly output?: string;
 }
 
 /**
@@ -136,7 +146,7 @@ export async function planRun(definition: Readonly<Record<string, unknown>>,
         return launch;
     }
 
-    return { launch, request };
+    return { launch, request, file, ...(call.output === undefined ? {} : { output: call.output }) };
 }
 
 /**

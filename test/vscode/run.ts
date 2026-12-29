@@ -1,6 +1,7 @@
 /**
  * Tests the built extensions EvoAl Languages and EvoAl Workbench together in VS Code: creates a
- *   workspace of two folders, an installation of EvoAl with one small jar and a language server, and an
+ *   workspace of two folders with the memory model of a finished run, an installation of EvoAl with one
+ *   small jar, a language server and a memory model that its launcher writes, and an
  *   installation without a language server, one whose server does not start and a folder that is no
  *   installation in a temporary folder, and a fake Docker whose images are these installations
  *   (`fake-docker.ts`), downloads VS Code into `.vscode-test/` if it is not there, and runs `suite.ts`
@@ -12,6 +13,7 @@
 import {
     chmodSync,
     copyFileSync,
+    cpSync,
     createWriteStream,
     mkdirSync,
     mkdtempSync,
@@ -54,10 +56,18 @@ const WRONG = `module 'wrong' {
 const PATHS_ENV = '# the paths of the installation\n';
 
 /**
+ * The name of an OL file with characters that URIs encode and that glob patterns use, as a user may name a
+ *   file, which `suite.ts` also knows.
+ */
+const ODD_NAME = 'odd [1]{a,b} #2 50%';
+
+/**
  * The launcher `bin/evoal`: `run --describe` prints the description of the Workbench's launcher, a run
  *   writes the DL files of its folder into one file and its folder and its arguments into another one, and
- *   a run with `-Bsleep` waits, as a long run does, until it is stopped. `exec` hands the process over, as
- *   the launcher does to Java.
+ *   a run with `-Bsleep` waits, as a long run does, until it is stopped. A run with `-Bmemory-model` writes
+ *   the memory model of `home/memory-model` file by file into `<output>/<name of the file>/memory-model`, as
+ *   the writer does through `.incomplete`, and one with `-Bmemory-model-sleep` writes its description and
+ *   waits. `exec` hands the process over, as the launcher does to Java.
  */
 const LAUNCHER = `#!/bin/sh
 home="$(cd "$(dirname "$0")/.." && pwd)"
@@ -66,8 +76,30 @@ if [ "$1" = run ] && [ "$2" = --describe ]; then
 fi
 cat *.dl > "$home/read.txt" 2> /dev/null
 printf "%s\\n" "$PWD" "$@" > "$home/run.txt"
+output=
+for argument in "$@"; do
+  case "$argument" in --output=*) output="\${argument#--output=}" ;; esac
+done
+publish() {
+  cp "$home/memory-model/$1" "$folder/.incomplete/$1" && mv "$folder/.incomplete/$1" "$folder/$1"
+}
 for argument in "$@"; do
   [ "$argument" = -Bsleep ] && exec sleep 60
+  if [ "$argument" = -Bmemory-model ] || [ "$argument" = -Bmemory-model-sleep ]; then
+    folder="$output/$(basename "$2" .ol)/memory-model"
+    rm -rf "$folder"
+    mkdir -p "$folder/.incomplete"
+    publish execution-information.json
+    [ "$argument" = -Bmemory-model-sleep ] && exec sleep 60
+    n=0
+    while [ -f "$home/memory-model/iteration-$n.json" ]; do
+      sleep 0.1
+      publish "iteration-$n.json"
+      n=$((n + 1))
+    done
+    publish execution-finished.json
+    rmdir "$folder/.incomplete"
+  fi
 done
 exit 0
 `;
@@ -77,7 +109,13 @@ const TASKS = {
     version: '2.0.0',
     tasks: [{ type: 'evoal', label: 'search with a seed', file: '${workspaceFolder}/search.ol', output: 'output',
               seed: '8964123456789012345', threads: 2 },
-            { type: 'evoal', label: 'long search', file: 'search.ol', output: 'output', arguments: ['-Bsleep'] }]
+            { type: 'evoal', label: 'long search', file: 'search.ol', output: 'output', arguments: ['-Bsleep'] },
+            { type: 'evoal', label: 'search with a memory model', file: 'search.ol', output: 'output',
+              arguments: ['-Bmemory-model'] },
+            { type: 'evoal', label: 'long search with a memory model', file: 'search.ol', output: 'output',
+              arguments: ['-Bmemory-model-sleep'] },
+            { type: 'evoal', label: 'search with an odd name', file: `${ODD_NAME}.ol`, output: 'output',
+              arguments: ['-Bmemory-model'] }]
 };
 
 /**
@@ -96,6 +134,7 @@ try {
     write('one/circle.dl', CIRCLE);
     write('one/wrong.dl', WRONG);
     write('one/search.ol', '');
+    write(`one/${ODD_NAME}.ol`, '');
     write('one/model.mll', '');
     write('two/runs/search.ol', '');
     write('outside/search.ol', '');
@@ -126,6 +165,11 @@ try {
     await writeJar('home/modules/shapes.jar', 'de/x/shapes.dl', SHAPES);
     await writeJar('no server/modules/shapes.jar', 'de/x/shapes.dl', SHAPES);
     mkdirSync(join(root, 'shared'));
+    // a finished run for "Open Run" and the memory model that the fake launcher writes
+    const memoryModel = join(repository, 'packages/run-views/test/fixtures/statistics-output/memory-model');
+    cpSync(memoryModel, join(root, 'one/results/fixture/memory-model'), { recursive: true });
+    cpSync(memoryModel, join(root, `one/odd results/${ODD_NAME}/memory-model`), { recursive: true });
+    cpSync(memoryModel, join(root, 'home/memory-model'), { recursive: true });
     await writeFakeDocker();
 
     const suite = join(root, 'suite.cjs');

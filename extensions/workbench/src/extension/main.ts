@@ -7,14 +7,17 @@ import { missingCommandsOf } from '../runs/commands.js';
 import { register as registerRuns } from '../runs/register.js';
 import { TASK_TYPE } from '../runs/task-type.js';
 import { UnavailableTaskProvider } from '../runs/unavailable-tasks.js';
+import { register as registerViews } from '../views/register.js';
 
 /**
- * Starts the extension. VS Code calls it when a file that the Workbench runs opens and when one of its
- *   commands runs. It gets the API of EvoAl Languages, which it depends on, and registers its feature
- *   modules. If the API does not fit, it says why, and the commands and the tasks repeat it, the commands
- *   unless an older EvoAl Languages still has them.
+ * Starts the extension. VS Code calls it when a file that the Workbench runs opens, when one of its
+ *   commands runs and when it restores a panel of a run. It registers the views of the runs first, which
+ *   need no EvoAl Languages, then gets the API of EvoAl Languages, which it depends on, and registers the
+ *   runs. If the API does not fit, it says why, and the commands and the tasks of the runs repeat it, the
+ *   commands unless an older EvoAl Languages still has them.
  */
 export async function activate(context: vscode.ExtensionContext): Promise<void> {
+    const views = registerViews(context);
     const languages = vscode.extensions.getExtension(EXTENSION_IDS.languages);
     const versions = {
         languages: versionOf(languages),
@@ -30,7 +33,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
         return;
     }
 
-    registerRuns(context, { languages: api });
+    registerRuns(context, { languages: api, views });
 }
 
 /**

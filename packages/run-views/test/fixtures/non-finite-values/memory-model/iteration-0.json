@@ -1,0 +1,108 @@
+{
+  "formatVersion": "2027.4.0",
+  "number": 0,
+  "individuals": [
+    {
+      "id": 0,
+      "input": {
+        "x:0": 1.0,
+        "x:1": 1.0,
+        "x:2": 2.0
+      },
+      "output": {
+        "y:0": 4.0
+      },
+      "fitness": [
+        4.0
+      ],
+      "relationships": []
+    },
+    {
+      "id": 1,
+      "input": {
+        "x:0": 2.0,
+        "x:1": 1.0,
+        "x:2": 4.1
+      },
+      "output": {
+        "y:0": 2.0
+      },
+      "fitness": [
+        2.0
+      ],
+      "relationships": []
+    },
+    {
+      "id": 2,
+      "input": {
+        "x:0": 3.0,
+        "x:1": 1.0,
+        "x:2": 5.9
+      },
+      "output": {
+        "y:0": "NaN"
+      },
+      "fitness": [
+        "NaN"
+      ],
+      "relationships": []
+    },
+    {
+      "id": 3,
+      "input": {
+        "x:0": 4.0,
+        "x:1": 1.0,
+        "x:2": 8.0
+      },
+      "output": {
+        "y:0": 1.0
+      },
+      "fitness": [
+        1.0
+      ],
+      "relationships": []
+    },
+    {
+      "id": 4,
+      "input": {
+        "x:0": 5.0,
+        "x:1": 1.0,
+        "x:2": 10.2
+      },
+      "output": {
+        "y:0": 3.0
+      },
+      "fitness": [],
+      "relationships": []
+    }
+  ],
+  "steps": [],
+  "ranks": [
+    {
+      "number": 0,
+      "members": [
+        3
+      ]
+    },
+    {
+      "number": 1,
+      "members": [
+        1
+      ]
+    },
+    {
+      "number": 2,
+      "members": [
+        0,
+        2,
+        4
+      ]
+    }
+  ],
+  "bestSoFar": 3,
+  "metrics": {
+    "evaluations.real": 4,
+    "evaluations.surrogate": 0,
+    "iteration.end": 1767225601500
+  }
+}

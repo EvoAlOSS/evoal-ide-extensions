@@ -1,5 +1,6 @@
 import * as vscode from 'vscode';
 
+import { memoryModelHintOf, watchedRunOf } from '../views/run-watch.js';
 import { planRun, STOPPED_BEFORE_START, type RunServices } from './run-plan.js';
 import { startRun } from './run-process.js';
 
@@ -13,7 +14,8 @@ const CTRL_C = '\u0003';
  * The terminal of a task of the type `evoal`: it checks the run, starts it and shows its output, and
  *   stops it when the task is terminated, the terminal closed or Ctrl+C typed. A problem that keeps the
  *   run from starting is written into the terminal and shown as a message. A stop during the checks ends
- *   the task at once.
+ *   the task at once. The views watch the memory model of a run of an `.ol` file and get the end of its
+ *   process, and a run that ends with 0 without a new memory model gets a hint how to write one.
  */
 export class RunTerminal implements vscode.Pseudoterminal {
     private readonly writes = new vscode.EventEmitter<string>();
@@ -82,9 +84,24 @@ export class RunTerminal implements vscode.Pseudoterminal {
                 return;
             }
 
+            const watched = watchedRunOf(plan.file, plan.output);
+            const watch = watched === undefined ? undefined : await this.services.watchRun?.(watched);
+            if(this.ended) {
+                // stopped while the watch noted the runs that are there, which the terminal has said
+                await watch?.ended({ code: undefined, stopped: true });
+                return;
+            }
+
             this.started = true;
             const report = (text: string): void => this.write(text);
             const code = await startRun(plan.launch, plan.request, report, this.stopped.signal);
+            const outcome = { code, stopped: this.stopped.signal.aborted };
+            const appeared = await watch?.ended(outcome);
+            const hint = appeared === undefined ? undefined : memoryModelHintOf(outcome, appeared);
+            if(hint !== undefined) {
+                this.write(`${hint}\n`);
+            }
+
             this.end(code ?? NOT_RUN);
         } catch(error) {
             if(this.ended) {

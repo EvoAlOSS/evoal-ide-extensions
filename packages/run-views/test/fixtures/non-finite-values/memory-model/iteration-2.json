@@ -1,0 +1,30 @@
+{
+  "formatVersion": "2027.4.0",
+  "number": 2,
+  "individuals": [
+    {
+      "id": 5,
+      "input": {
+        "x:0": 4.5,
+        "x:1": 1.0,
+        "x:2": "Infinity"
+      },
+      "output": {
+        "y:0": 0.25
+      },
+      "fitness": [
+        0.25
+      ],
+      "relationships": []
+    }
+  ],
+  "steps": [],
+  "ranks": [],
+  "bestSoFar": 5,
+  "metrics": {
+    "interrupted": 1,
+    "evaluations.real": 10,
+    "evaluations.surrogate": 2,
+    "iteration.end": 1767225605000
+  }
+}

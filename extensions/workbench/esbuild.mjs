@@ -52,17 +52,35 @@ const ctx = await esbuild.context({
     plugins
 });
 
+// the script of the webview of a run, for the browser, so that the build fails if it imports Node. It is
+// always minified, since ECharts would be several times larger, and has no source map, which the package
+// would carry.
+const webviewCtx = await esbuild.context({
+    entryPoints: ['src/views/webview/main.ts'],
+    outfile: 'out/webview/main.js',
+    bundle: true,
+    // the Chromium of VS Code 1.116
+    target: 'es2022',
+    format: 'iife',
+    platform: 'browser',
+    minify: true,
+    legalComments: 'none',
+    metafile: true,
+    plugins
+});
+
 if (watch) {
-    await ctx.watch();
+    await Promise.all([ctx.watch(), webviewCtx.watch()]);
 } else {
-    const { metafile } = await ctx.rebuild();
-    ctx.dispose();
-    writeLicences(Object.keys(metafile.inputs));
+    const [extension, webview] = await Promise.all([ctx.rebuild(), webviewCtx.rebuild()]);
+    await Promise.all([ctx.dispose(), webviewCtx.dispose()]);
+    writeLicences([...Object.keys(extension.metafile.inputs), ...Object.keys(webview.metafile.inputs)]);
 }
 
 /**
- * Writes the licence and notice texts of each npm package in the bundle to `out/licenses`, as core
- * does for its language server. EvoAl's own packages have the licence of the extension.
+ * Writes the licence and notice texts of each npm package in the bundles of the extension and of the webview
+ * to `out/licenses`, as core does for its language server, e.g. those of ECharts and its zrender. EvoAl's own
+ * packages have the licence of the extension.
  *
  * @param {string[]} inputs The paths of the bundled files.
  * @throws Error If a package has no licence file.

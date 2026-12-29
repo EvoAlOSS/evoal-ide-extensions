@@ -1,0 +1,10 @@
+{
+  "formatVersion" : "2027.4.0",
+  "numberOfIterations" : 6,
+  "best" : [ 88, 104, 90, 85, 92, 86, 91, 105 ],
+  "metrics" : {
+    "iterations.budget" : 5,
+    "run.start" : 0,
+    "run.end" : 0
+  }
+}

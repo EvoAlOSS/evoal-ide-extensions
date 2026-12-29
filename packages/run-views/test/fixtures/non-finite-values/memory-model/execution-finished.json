@@ -1,0 +1,14 @@
+{
+  "formatVersion": "2027.4.0",
+  "numberOfIterations": 3,
+  "best": [
+    5
+  ],
+  "metrics": {
+    "evaluations.all.budget": 12,
+    "evaluations.real.budget": 10,
+    "iterations.budget": 3,
+    "run.start": 1767225600000,
+    "run.end": 1767225606000
+  }
+}
